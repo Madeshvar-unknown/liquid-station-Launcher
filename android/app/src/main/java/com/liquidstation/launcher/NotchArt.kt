@@ -40,7 +40,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @Composable
-internal fun PlayingIndicator(isPlaying: Boolean, animate: Boolean, modifier: Modifier = Modifier) {
+internal fun PlayingIndicator(
+    isPlaying: Boolean,
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+    sizeDp: Int = 12
+) {
     val barPhase: State<Float>? = if (animate && isPlaying) {
         val transition = rememberInfiniteTransition(label = "notchBars")
         transition.animateFloat(
@@ -52,7 +57,7 @@ internal fun PlayingIndicator(isPlaying: Boolean, animate: Boolean, modifier: Mo
     } else {
         null
     }
-    Canvas(modifier = modifier.size(12.dp)) {
+    Canvas(modifier = modifier.size(sizeDp.dp)) {
         val phase = barPhase?.value
         val barWidth = size.width * 0.22f
         val gap = (size.width - barWidth * 3f) / 2f

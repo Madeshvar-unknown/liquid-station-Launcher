@@ -14,6 +14,7 @@ import android.service.notification.NotificationListenerService.Ranking
 import android.service.notification.StatusBarNotification
 import androidx.compose.ui.graphics.ImageBitmap
 import com.liquidstation.notch.NotificationPreview
+import com.liquidstation.notch.NotchPreferences
 import com.liquidstation.notch.NotchStateRepository
 import com.liquidstation.notch.decodeAlbumArt
 import com.liquidstation.notch.decodeSmallIcon
@@ -103,6 +104,7 @@ class StationNotificationListener : NotificationListenerService() {
         super.onListenerConnected()
         if (connected) return
         connected = true
+        NotchPreferences.init(this)
         setupMediaSessions()
         seedActiveNotifications()
     }
@@ -189,13 +191,29 @@ class StationNotificationListener : NotificationListenerService() {
         NotchStateRepository.resetMedia()
     }
 
+    private fun isActivelyPlaying(controller: MediaController): Boolean {
+        val state = safePlaybackState(controller)?.state
+        return state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_BUFFERING
+    }
+
     private fun refreshSelectedController() {
         if (!connected) return
-        val best = activeControllers.maxByOrNull { controllerPriority(it) }
+        val activelyPlaying = activeControllers.filter { isActivelyPlaying(it) }
+        val best = when {
+            activelyPlaying.isNotEmpty() -> activelyPlaying.maxByOrNull { controllerPriority(it) }
+            else -> activeControllers.maxByOrNull { controllerPriority(it) }
+        }
         if (best == null) {
             selectedController = null
             clearArt()
-            NotchStateRepository.resetMedia()
+            NotchStateRepository.onPausedPlayback()
+            return
+        }
+        if (!isActivelyPlaying(best)) {
+            // Keep the paused controller selectable so Play can resume during the grace window.
+            selectedController = best
+            if (!NotchStateRepository.isNotchExpanded()) clearArt()
+            NotchStateRepository.onPausedPlayback()
             return
         }
         selectedController = best
@@ -232,18 +250,16 @@ class StationNotificationListener : NotificationListenerService() {
     private fun publishMediaState(controller: MediaController) {
         val metadata = safeMetadata(controller)
         val playbackState = safePlaybackState(controller)
-        val title = extractTitle(metadata)
-        val artist = extractArtist(metadata)
         val playbackStatus = playbackState?.state
-        val isActive = title.isNotEmpty() || artist.isNotEmpty() ||
-            playbackStatus == PlaybackState.STATE_PLAYING ||
-            playbackStatus == PlaybackState.STATE_PAUSED ||
-            playbackStatus == PlaybackState.STATE_BUFFERING
-        if (!isActive) {
-            clearArt()
-            NotchStateRepository.resetMedia()
+        if (playbackStatus != PlaybackState.STATE_PLAYING &&
+            playbackStatus != PlaybackState.STATE_BUFFERING
+        ) {
+            if (!NotchStateRepository.isNotchExpanded()) clearArt()
+            NotchStateRepository.onPausedPlayback()
             return
         }
+        val title = extractTitle(metadata)
+        val artist = extractArtist(metadata)
         val token = try {
             controller.sessionToken.toString()
         } catch (_: Exception) {
@@ -269,6 +285,7 @@ class StationNotificationListener : NotificationListenerService() {
             ""
         }
         val isPlaying = playbackStatus == PlaybackState.STATE_PLAYING
+        NotchStateRepository.cancelPauseGrace()
         NotchStateRepository.updateMedia { current ->
             current.copy(
                 isActive = true,
@@ -342,6 +359,7 @@ class StationNotificationListener : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification?, rankingMap: NotificationListenerService.RankingMap?) {
         val key = sbn?.key ?: return
+        NotchStateRepository.onNotificationRemoved(key)
         notificationScope.launch {
             if (notifications.remove(key) != null) publishLatestNotification()
         }
@@ -364,7 +382,9 @@ class StationNotificationListener : NotificationListenerService() {
     }
 
     private fun handleNotificationPosted(sbn: StatusBarNotification, importance: Int?, seq: Long) {
-        if (!isUserRelevantNotification(sbn, packageName, importance)) {
+        NotchPreferences.init(this)
+        val allowed = sbn.packageName in NotchPreferences.allowedPackages.value
+        if (!allowed || !isUserRelevantNotification(sbn, packageName, importance)) {
             if (notifications.remove(sbn.key) != null) publishLatestNotification()
             return
         }
@@ -372,12 +392,15 @@ class StationNotificationListener : NotificationListenerService() {
         val title = extractNotificationTitle(notification)
         val text = extractNotificationText(notification)
         if (title.isEmpty() && text.isEmpty()) return
+        NotchStateRepository.markNotificationPosted(sbn.key)
         val preview = NotificationPreview(
             key = sbn.key,
             appName = resolveAppName(this, sbn.packageName, appLabelCache),
             title = title,
             text = text,
-            smallIcon = decodeSmallIcon(this, notification)
+            smallIcon = decodeSmallIcon(this, notification),
+            packageName = sbn.packageName,
+            contentIntent = notification.contentIntent
         )
         notifications[sbn.key] = StoredNotification(preview, seq)
         publishLatestNotification()

@@ -156,10 +156,10 @@ fun HomePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = topInset + 32.dp)
+                .padding(top = topInset + 56.dp)
                 .graphicsLayer {
                     val p = notchExpandProgress.value
-                    alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
+                    alpha = (1f - p * 1.5f).coerceIn(0f, 1f)
                     translationY = p * clockShiftPx
                 },
             horizontalAlignment = Alignment.CenterHorizontally
