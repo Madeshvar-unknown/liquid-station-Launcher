@@ -15,6 +15,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -62,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -180,6 +183,11 @@ fun LauncherScreen(
         .only(WindowInsetsSides.Horizontal)
     val bottomNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val notchMetrics = rememberNotchMetrics()
+    val drawerTopPadding = maxOf(
+        topBarInset + 4.dp,
+        notchMetrics.compactTop + notchMetrics.haloDiameter + 12.dp
+    )
     val dockSlidePx = with(density) { 120.dp.toPx() }
 
     val notchTransition = updateTransition(targetState = notchExpanded, label = "notch_morph")
@@ -237,9 +245,11 @@ fun LauncherScreen(
                         loaded = appsLoaded,
                         searchQuery = searchQuery,
                         onSearchQueryChange = { searchQuery = it },
-                        topInset = topBarInset,
+                        topPadding = drawerTopPadding,
                         bottomInset = bottomNavPadding,
                         isActive = pagerState.settledPage == 1 && !quickSettingsOpen && !notchAppsOpen,
+                        dimmed = notchExpanded,
+                        onListScrolled = { if (notchExpanded) notchExpanded = false },
                         onLaunchApp = { app ->
                             resetDrawerSearch()
                             if (!AppRepository.launchApp(context, app)) {
@@ -251,28 +261,26 @@ fun LauncherScreen(
                 }
             }
 
-            if (notchExpanded && pagerState.settledPage == 0 && !quickSettingsOpen && !notchAppsOpen) {
+            if (notchExpanded && !quickSettingsOpen && !notchAppsOpen) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .pointerInput(Unit) {
-                            detectTapGestures { notchExpanded = false }
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                notchExpanded = false
+                            }
                         }
                 )
             }
 
             DynamicNotch(
-                pagerState = pagerState,
-                transition = notchTransition,
-                expandProgress = notchExpandProgress,
                 expanded = notchExpanded,
-                active = pagerState.settledPage == 0 && !quickSettingsOpen && !notchAppsOpen,
+                active = !quickSettingsOpen && !notchAppsOpen,
                 onExpandedChange = { notchExpanded = it },
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .zIndex(10f)
-                    .statusBarsPadding()
-                    .padding(top = 6.dp)
             )
 
             if (dock.isNotEmpty()) {

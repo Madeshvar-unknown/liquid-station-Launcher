@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -42,7 +43,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -74,6 +77,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val InkShadow = Shadow(
     color = Color(0x66051218),
@@ -156,7 +160,7 @@ fun HomePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = topInset + 56.dp)
+                .padding(top = topInset + 74.dp)
                 .graphicsLayer {
                     val p = notchExpandProgress.value
                     alpha = (1f - p * 1.5f).coerceIn(0f, 1f)
@@ -211,9 +215,11 @@ fun AppDrawerPage(
     loaded: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
-    topInset: Dp,
+    topPadding: Dp,
     bottomInset: Dp,
     isActive: Boolean,
+    dimmed: Boolean,
+    onListScrolled: () -> Unit,
     onLaunchApp: (AppEntry) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -223,6 +229,16 @@ fun AppDrawerPage(
     }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val gridState = rememberLazyGridState()
+    val latestOnListScrolled by rememberUpdatedState(onListScrolled)
+    val contentAlpha = animateFloatAsState(
+        targetValue = if (dimmed) 0.35f else 1f,
+        animationSpec = androidx.compose.animation.core.spring(
+            dampingRatio = 0.86f,
+            stiffness = 460f
+        ),
+        label = "drawerDim"
+    )
 
     LaunchedEffect(isActive) {
         if (!isActive) {
@@ -231,11 +247,18 @@ fun AppDrawerPage(
         }
     }
 
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.isScrollInProgress }
+            .distinctUntilChanged()
+            .collect { scrolling -> if (scrolling) latestOnListScrolled() }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer { alpha = contentAlpha.value }
             .padding(horizontal = 16.dp)
-            .padding(top = topInset + 4.dp, bottom = 4.dp)
+            .padding(top = topPadding, bottom = 4.dp)
     ) {
         SearchPill(query = searchQuery, onQueryChange = onSearchQueryChange)
         Spacer(Modifier.height(4.dp))
@@ -267,6 +290,7 @@ fun AppDrawerPage(
                 )
             }
             else -> LazyVerticalGrid(
+                state = gridState,
                 columns = GridCells.Fixed(4),
                 modifier = Modifier
                     .fillMaxWidth()

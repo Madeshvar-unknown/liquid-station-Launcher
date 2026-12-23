@@ -47,8 +47,7 @@ class MainLauncherActivity : ComponentActivity() {
             }
         }
         isHomeLaunch = intent?.hasCategory(Intent.CATEGORY_HOME) == true
-        refreshWallpaperActive()
-        NotchStateRepository.refreshNotificationAccess(this)
+        refreshWallpaperActiveAsync()
         configureWallpaperSteps()
         setContent {
             LiquidLauncherTheme {
@@ -74,8 +73,7 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshWallpaperActive()
-        NotchStateRepository.refreshNotificationAccess(this)
+        refreshWallpaperActiveAsync()
         forwardWallpaperOffset(lastScrollOffset)
     }
 
@@ -89,8 +87,12 @@ class MainLauncherActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun refreshWallpaperActive() {
-        wallpaperActive = AppRepository.isStationWallpaperActive(this)
+    private fun refreshWallpaperActiveAsync() {
+        val appContext = applicationContext
+        wallpaperExecutor.execute {
+            wallpaperActive = AppRepository.isStationWallpaperActive(appContext)
+            NotchStateRepository.refreshNotificationAccess(appContext)
+        }
     }
 
     private fun configureWallpaperSteps() {

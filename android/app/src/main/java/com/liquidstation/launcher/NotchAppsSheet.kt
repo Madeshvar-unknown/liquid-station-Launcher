@@ -49,6 +49,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liquidstation.notch.NotchPreferences
 import java.text.Collator
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun NotchAppsSheet(
@@ -65,7 +67,7 @@ fun NotchAppsSheet(
     val collator = remember { Collator.getInstance(Locale.getDefault()) }
 
     LaunchedEffect(Unit) {
-        NotchPreferences.init(context)
+        withContext(Dispatchers.IO) { NotchPreferences.init(context) }
     }
 
     val sortedApps = remember(apps, allowed, query, collator) {

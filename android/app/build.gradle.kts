@@ -22,6 +22,31 @@ android {
         compose = true
     }
 
+    buildTypes {
+        getByName("debug") {
+            isMinifyEnabled = false
+        }
+        create("perf") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        getByName("release") {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
     androidResources {
         // Package only the station_bg.png copy of the original artwork.
         ignoreAssetsPattern = "1797994306621.png"

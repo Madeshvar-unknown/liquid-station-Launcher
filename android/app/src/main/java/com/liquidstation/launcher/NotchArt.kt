@@ -20,6 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -152,7 +155,12 @@ internal fun SpinningVinylDisc(
             }
         } else {
             drawCircle(color = Color(0xFF2A3A46), radius = artRadius)
-            drawCircle(color = Color.White.copy(alpha = 0.10f), radius = artRadius * 0.72f)
+            drawCircle(color = Color.White.copy(alpha = 0.08f), radius = artRadius * 0.84f)
+            drawMusicNoteGlyph(
+                center = centerPoint,
+                glyphSize = artRadius * 1.25f,
+                color = Color.White.copy(alpha = 0.86f)
+            )
         }
         drawCircle(color = Color(0xFF07090C), radius = size.minDimension * 0.055f)
         drawCircle(color = Color.White.copy(alpha = 0.65f), radius = size.minDimension * 0.018f)
@@ -247,8 +255,15 @@ private fun DrawScope.drawControlGlyph(kind: NotchControlKind) {
     }
 }
 
+internal enum class CircleArtFallback { DOT, MUSIC_NOTE }
+
 @Composable
-internal fun CircleArt(image: ImageBitmap?, sizeDp: Int, modifier: Modifier = Modifier) {
+internal fun CircleArt(
+    image: ImageBitmap?,
+    sizeDp: Int,
+    modifier: Modifier = Modifier,
+    fallback: CircleArtFallback = CircleArtFallback.DOT
+) {
     val shape = CircleShape
     Box(
         modifier = modifier
@@ -274,11 +289,62 @@ internal fun CircleArt(image: ImageBitmap?, sizeDp: Int, modifier: Modifier = Mo
             }
         } else {
             Canvas(modifier = Modifier.size(sizeDp.dp)) {
-                drawCircle(
-                    color = Color.White.copy(alpha = 0.22f),
-                    radius = size.minDimension * 0.18f
-                )
+                when (fallback) {
+                    CircleArtFallback.MUSIC_NOTE -> {
+                        drawMusicNoteGlyph(
+                            center = center,
+                            glyphSize = size.minDimension * 0.62f,
+                            color = Color.White.copy(alpha = 0.92f)
+                        )
+                    }
+                    CircleArtFallback.DOT -> {
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.22f),
+                            radius = size.minDimension * 0.18f
+                        )
+                    }
+                }
             }
         }
     }
+}
+
+private fun DrawScope.drawMusicNoteGlyph(center: Offset, glyphSize: Float, color: Color) {
+    val w = glyphSize
+    val h = glyphSize
+    val left = center.x - w / 2f
+    val top = center.y - h / 2f
+    val headW = w * 0.30f
+    val headH = w * 0.23f
+    drawOval(
+        color = color,
+        topLeft = Offset(left + w * 0.06f, top + h * 0.58f),
+        size = Size(headW, headH)
+    )
+    drawOval(
+        color = color,
+        topLeft = Offset(left + w * 0.52f, top + h * 0.48f),
+        size = Size(headW, headH)
+    )
+    val stemW = w * 0.09f
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(left + w * 0.29f, top + h * 0.16f),
+        size = Size(stemW, h * 0.52f),
+        cornerRadius = CornerRadius(stemW / 2f)
+    )
+    drawRoundRect(
+        color = color,
+        topLeft = Offset(left + w * 0.75f, top + h * 0.06f),
+        size = Size(stemW, h * 0.52f),
+        cornerRadius = CornerRadius(stemW / 2f)
+    )
+    val beam = Path().apply {
+        moveTo(left + w * 0.29f, top + h * 0.16f)
+        lineTo(left + w * 0.84f, top + h * 0.06f)
+        lineTo(left + w * 0.84f, top + h * 0.21f)
+        lineTo(left + w * 0.29f, top + h * 0.31f)
+        close()
+    }
+    drawPath(beam, color)
 }
