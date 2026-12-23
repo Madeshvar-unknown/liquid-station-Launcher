@@ -87,7 +87,7 @@ class StationWallpaperService : WallpaperService() {
         override fun onDestroy() {
             unregisterReceiver(screenReceiver)
             handler.post {
-                renderer.detach()
+                renderer.destroy()
                 thread.quitSafely()
             }
             super.onDestroy()

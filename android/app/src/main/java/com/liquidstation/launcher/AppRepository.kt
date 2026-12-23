@@ -1,12 +1,15 @@
 package com.liquidstation.launcher
 
-import android.app.Activity
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.provider.MediaStore
+import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -14,7 +17,15 @@ import androidx.core.graphics.drawable.toBitmap
 import com.liquidstation.StationWallpaperService
 import java.text.Collator
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 @Immutable
 data class AppEntry(
@@ -34,6 +45,79 @@ data class DockSlot(
 )
 
 object AppRepository {
+    private const val TAG = "AppRepository"
+
+    // Process-scoped cache: the app list/icons load ONCE per process and stay
+    // warm across activity recreation, onNewIntent and onResume. Refresh only
+    // happens on real package install/remove/change events (below).
+    private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val appsLoadStarted = AtomicBoolean(false)
+    private val packageCallbackRegistered = AtomicBoolean(false)
+    private var packageCallback: BroadcastReceiver? = null
+    private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
+    val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
+    private val _dock = MutableStateFlow<List<DockSlot>>(emptyList())
+    val dock: StateFlow<List<DockSlot>> = _dock.asStateFlow()
+    private val _appsLoaded = MutableStateFlow(false)
+    val appsLoaded: StateFlow<Boolean> = _appsLoaded.asStateFlow()
+
+    fun ensureLoaded(context: Context) {
+        registerPackageCallback(context)
+        if (!appsLoadStarted.compareAndSet(false, true)) {
+            Log.d("LaunchTiming", "ensureLoaded: cached apps=${_apps.value.size}")
+            return
+        }
+        Log.d("LaunchTiming", "app list load start")
+        val appContext = context.applicationContext
+        repositoryScope.launch {
+            val loadedApps = loadApps(appContext)
+            val loadedDock = resolveDock(appContext)
+            _apps.value = loadedApps
+            _dock.value = loadedDock
+            _appsLoaded.value = true
+            Log.d("LaunchTiming", "app list load end count=${loadedApps.size}")
+        }
+    }
+
+    fun refresh(context: Context) {
+        Log.d("LaunchTiming", "app list refresh (package changed)")
+        val appContext = context.applicationContext
+        repositoryScope.launch {
+            _apps.value = loadApps(appContext)
+            _dock.value = resolveDock(appContext)
+            _appsLoaded.value = true
+            Log.d("LaunchTiming", "app list refresh end count=${_apps.value.size}")
+        }
+    }
+
+    private fun registerPackageCallback(context: Context) {
+        if (!packageCallbackRegistered.compareAndSet(false, true)) return
+        try {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(receivedContext: Context?, intent: Intent?) {
+                    if (intent?.data?.scheme != "package") return
+                    Log.d("LaunchTiming", "package event ${intent.action}")
+                    refresh(context)
+                }
+            }
+            packageCallback = receiver
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_CHANGED)
+                addDataScheme("package")
+            }
+            ContextCompat.registerReceiver(
+                context.applicationContext,
+                receiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+        } catch (error: Exception) {
+            Log.w(TAG, "Package-change receiver registration failed", error)
+        }
+    }
+
     @Suppress("DEPRECATION")
     fun loadApps(context: Context): List<AppEntry> {
         val pm = context.packageManager
@@ -43,7 +127,7 @@ object AppRepository {
         } catch (_: Exception) {
             emptyList()
         }
-        val iconPx = (64f * context.resources.displayMetrics.density).roundToInt().coerceAtLeast(64)
+        val iconPx = (64f * context.resources.displayMetrics.density).roundToInt().coerceIn(64, 144)
         val collator = Collator.getInstance(Locale.getDefault())
         val seen = HashSet<String>()
         val apps = ArrayList<AppEntry>(resolved.size)
@@ -116,19 +200,34 @@ object AppRepository {
     }
 
     fun launchApp(context: Context, app: AppEntry): Boolean {
-        val intent = Intent(Intent.ACTION_MAIN).apply {
+        // Preferred: the system-resolved MAIN/LAUNCHER entry. This handles
+        // activity-aliases (e.g. Instagram's MainTabActivity alias) and
+        // disabled duplicate entries that an explicit first-seen component
+        // can miss. Falls back to that explicit component if needed.
+        val resolved = try {
+            context.packageManager.getLaunchIntentForPackage(app.packageName)
+        } catch (error: Exception) {
+            Log.w(TAG, "getLaunchIntentForPackage failed for ${app.packageName}", error)
+            null
+        }
+        if (resolved != null && launchIntent(context, resolved)) return true
+        val explicit = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_LAUNCHER)
             component = ComponentName(app.packageName, app.className)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        return launchIntent(context, intent)
+        if (launchIntent(context, explicit)) return true
+        Log.e(TAG, "Unable to launch ${app.packageName}/${app.className}")
+        return false
     }
 
     fun launchIntent(context: Context, intent: Intent): Boolean {
         return try {
-            if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
             true
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w(TAG, "startActivity failed: $intent", error)
             false
         }
     }

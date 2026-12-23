@@ -21,8 +21,11 @@ internal class WallpaperRenderer(
     private var surface: Surface? = null
     private var width = 0
     private var height = 0
-    private var lastFrame = 0L
+    private var lastRenderFrameNanos = 0L
     private var retries = 0
+    private var burstUntilNanos = 0L
+    private var lastRenderedOffset = Float.NaN
+    private val burstWindowNs = 600_000_000L
     private var egl: EglWindow? = null
     private val retry = Runnable { start() }
     var offset = 0.5f
@@ -34,6 +37,7 @@ internal class WallpaperRenderer(
     }
 
     fun attach(window: Surface, w: Int, h: Int) {
+        Log.d("ExitTrace", "surface attached ${w}x$h")
         if (w <= 0 || h <= 0 || !window.isValid) {
             detach()
             return
@@ -43,24 +47,33 @@ internal class WallpaperRenderer(
         width = w
         height = h
         stopCallbacks()
-        if (egl != null) NativeBridge.nativeResize(w, h)
+        if (egl?.hasWindow == true) NativeBridge.nativeResize(w, h)
         if (active) start()
     }
 
     fun touch(x: Float, y: Float, action: Int) {
-        if (active && egl != null) NativeBridge.nativeOnTouch(x, y, action)
+        if (active && egl != null) {
+            burstUntilNanos = System.nanoTime() + burstWindowNs
+            NativeBridge.nativeOnTouch(x, y, action)
+        }
     }
 
     private fun start() {
         val window = surface ?: return
         if (!active || !window.isValid) return
         try {
-            if (egl == null) {
-                val session = EglWindow()
-                egl = session
-                session.open(window)
+            val session = egl
+            if (session == null) {
+                val created = EglWindow()
+                egl = created
+                created.open(window)
                 NativeBridge.nativeInit(assets, width, height)
-                session.initialized = true
+                created.initialized = true
+            } else if (!session.hasWindow) {
+                // Re-attach the preserved EGL context/textures to the new Surface
+                // without re-reading or re-decoding station_bg.png.
+                session.attachWindow(window)
+                NativeBridge.nativeResize(width, height)
             }
             choreographer.postFrameCallback(this)
         } catch (error: RuntimeException) {
@@ -70,10 +83,23 @@ internal class WallpaperRenderer(
 
     override fun doFrame(frameTimeNanos: Long) {
         if (!active || egl == null || surface?.isValid != true) return
-        // Hook for Ticket 5.2's Choreographer governor (15 FPS reduced / 20 FPS idle).
         ambientRate = AmbientRateSignal.powerState.value.ambientRate
-        val dt = if (lastFrame == 0L) 0f else (frameTimeNanos - lastFrame) * 1e-9f
-        lastFrame = frameTimeNanos
+        // FPS governor: idle renders at ambientRate.idleFps (15 reduced / 20
+        // normal); a touch or scroll-offset change bursts at full vsync for
+        // ~600 ms. Inactive/paused never reaches here (0 FPS, no repost). The
+        // callback is always reposted while active so bursts resume instantly.
+        val bursting = frameTimeNanos <= burstUntilNanos || offset != lastRenderedOffset
+        val minIntervalNs = if (bursting) 0L else 1_000_000_000L / ambientRate.idleFps
+        if (minIntervalNs > 0L && lastRenderFrameNanos != 0L &&
+            frameTimeNanos - lastRenderFrameNanos < minIntervalNs
+        ) {
+            choreographer.postFrameCallback(this)
+            return
+        }
+        val dt = if (lastRenderFrameNanos == 0L) 0f
+            else (frameTimeNanos - lastRenderFrameNanos) * 1e-9f
+        lastRenderFrameNanos = frameTimeNanos
+        lastRenderedOffset = offset
         try {
             NativeBridge.nativeRender(dt, offset, 0f)
             retries = 0
@@ -87,18 +113,26 @@ internal class WallpaperRenderer(
         Log.e("StationGL", "Wallpaper render session failed", error)
         egl?.close()
         egl = null
-        lastFrame = 0L
+        lastRenderFrameNanos = 0L
         if (active && retries++ < 3) handler.postDelayed(retry, 250L)
     }
 
     private fun stopCallbacks() {
         handler.removeCallbacks(retry)
         choreographer.removeFrameCallback(this)
-        lastFrame = 0L
+        lastRenderFrameNanos = 0L
         retries = 0
     }
 
     fun detach() {
+        Log.d("ExitTrace", "surface detached")
+        // Preserve the EGL context and GL textures; only release the window Surface.
+        stopCallbacks()
+        surface = null
+        egl?.releaseWindow()
+    }
+
+    fun destroy() {
         stopCallbacks()
         surface = null
         egl?.close()
@@ -109,8 +143,11 @@ internal class WallpaperRenderer(
 private class EglWindow {
     private var display = EGL14.EGL_NO_DISPLAY
     private var context = EGL14.EGL_NO_CONTEXT
+    private var config: EGLConfig? = null
     private var window = EGL14.EGL_NO_SURFACE
     var initialized = false
+
+    val hasWindow: Boolean get() = window != EGL14.EGL_NO_SURFACE
 
     fun open(surface: Surface) {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -126,15 +163,34 @@ private class EglWindow {
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
         checkEgl(EGL14.eglChooseConfig(display, attributes, 0, configs, 0, 1, count, 0))
-        val config = checkNotNull(configs[0]) { "No GLES 3 window config" }
+        val chosen = checkNotNull(configs[0]) { "No GLES 3 window config" }
+        config = chosen
         context = EGL14.eglCreateContext(
-            display, config, EGL14.EGL_NO_CONTEXT,
+            display, chosen, EGL14.EGL_NO_CONTEXT,
             intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0
         )
         checkEgl(context != EGL14.EGL_NO_CONTEXT)
-        window = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        attachWindow(surface)
+    }
+
+    fun attachWindow(surface: Surface) {
+        val chosen = checkNotNull(config) { "No EGL config" }
+        releaseWindow()
+        window = EGL14.eglCreateWindowSurface(display, chosen, surface, intArrayOf(EGL14.EGL_NONE), 0)
         checkEgl(window != EGL14.EGL_NO_SURFACE)
         checkEgl(EGL14.eglMakeCurrent(display, window, window, context))
+    }
+
+    fun releaseWindow() {
+        if (window != EGL14.EGL_NO_SURFACE) {
+            if (display != EGL14.EGL_NO_DISPLAY) {
+                EGL14.eglMakeCurrent(
+                    display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT
+                )
+                EGL14.eglDestroySurface(display, window)
+            }
+            window = EGL14.EGL_NO_SURFACE
+        }
     }
 
     private fun checkEgl(success: Boolean) {
@@ -142,13 +198,18 @@ private class EglWindow {
     }
 
     fun close() {
-        if (initialized) NativeBridge.nativeDestroy()
+        if (initialized) {
+            NativeBridge.nativeDestroy()
+            initialized = false
+        }
+        releaseWindow()
         if (display != EGL14.EGL_NO_DISPLAY) {
-            EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
-            if (window != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(display, window)
             if (context != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(display, context)
             EGL14.eglTerminate(display)
         }
         EGL14.eglReleaseThread()
+        display = EGL14.EGL_NO_DISPLAY
+        context = EGL14.EGL_NO_CONTEXT
+        config = null
     }
 }

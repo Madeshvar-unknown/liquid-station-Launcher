@@ -104,3 +104,5 @@ Target: single-process, event-driven "Static-Surface + Dirty-Tile" engine keepin
 - Add Water-Ripple Radial Pie using 1 analytic GLSL ring uniform (~800 ms active burst, zero extra textures).
 - Add Nothing-style dot-matrix Year/Habit progress and tactile Sound/Vibrate/Mute toggle using `drawWithCache` and `graphicsLayer`.
 - Re-run full `dumpsys meminfo`, `gfxinfo framestats`, and 24-hour `batterystats` comparison against Ticket 5.1 baseline (wait a few days after any OS update before judging battery drain).
+
+> Note: The custom Dynamic Notch and `StationNotificationListener` were intentionally removed in favor of native ColorOS Live Alerts.

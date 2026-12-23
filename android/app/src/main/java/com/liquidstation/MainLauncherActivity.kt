@@ -10,6 +10,7 @@ import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -28,7 +29,6 @@ import com.liquidstation.launcher.AppRepository
 import com.liquidstation.launcher.LauncherScreen
 import com.liquidstation.launcher.LiquidLauncherTheme
 import com.liquidstation.launcher.PAGE_COUNT
-import com.liquidstation.notch.NotchStateRepository
 import java.util.concurrent.Executors
 
 class MainLauncherActivity : ComponentActivity() {
@@ -50,6 +50,7 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.d("ExitTrace", "onCreate")
         WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb()),
@@ -66,6 +67,8 @@ class MainLauncherActivity : ComponentActivity() {
         isHomeLaunch = intent?.hasCategory(Intent.CATEGORY_HOME) == true
         refreshWallpaperActiveAsync()
         configureWallpaperSteps()
+        // Warm the process-scoped app cache once; survives recreation.
+        AppRepository.ensureLoaded(applicationContext)
         setContent {
             LiquidLauncherTheme {
                 LauncherScreen(
@@ -82,10 +85,19 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        Log.d("ExitTrace", "onNewIntent")
         setIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) isHomeLaunch = true
-        if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) isHomeLaunch = false
-        drawerResetSignal++
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            // Returning Home via gesture navigation must not reset Compose state,
+            // restart the app-list load, or trigger a recomposition storm.
+            Log.d("LaunchTiming", "onNewIntent HOME (zero-reload)")
+            if (!isHomeLaunch) isHomeLaunch = true
+            return
+        }
+        if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+            if (isHomeLaunch) isHomeLaunch = false
+            drawerResetSignal++
+        }
     }
 
     override fun onStart() {
@@ -107,13 +119,14 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        Log.d("ExitTrace", "onResume")
+        Log.d("LaunchTiming", "onResume (zero app reload)")
         refreshWallpaperActiveAsync()
         forwardWallpaperOffset(lastScrollOffset)
     }
 
     override fun onStop() {
         super.onStop()
-        drawerResetSignal++
         if (ambientWatching) {
             ambientWatching = false
             try {
@@ -126,22 +139,12 @@ class MainLauncherActivity : ComponentActivity() {
         }
     }
 
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level == TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_BACKGROUND) trimTransientCaches()
-    }
-
-    override fun onLowMemory() {
-        trimTransientCaches()
-        super.onLowMemory()
-    }
-
-    private fun trimTransientCaches() {
-        // Keep the active wallpaper texture and dock glyphs warm; drop transient notch bitmaps.
-        NotchStateRepository.trimTransientBitmaps()
-    }
+    // No onTrimMemory/onLowMemory trimming: the process-scoped app list/icons
+    // stay warm across backgrounding (no disk cache until Ticket 5.3), and
+    // there are no transient notch bitmaps left to evict.
 
     override fun onDestroy() {
+        Log.d("ExitTrace", "onDestroy")
         if (ambientWatching) {
             ambientWatching = false
             try {
@@ -158,7 +161,6 @@ class MainLauncherActivity : ComponentActivity() {
         val appContext = applicationContext
         wallpaperExecutor.execute {
             wallpaperActive = AppRepository.isStationWallpaperActive(appContext)
-            NotchStateRepository.refreshNotificationAccess(appContext)
         }
     }
 

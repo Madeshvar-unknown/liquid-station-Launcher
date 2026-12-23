@@ -7,9 +7,6 @@
     native <methods>;
 }
 
-# NotificationListenerService is instantiated by the framework by class name
--keep class com.liquidstation.StationNotificationListener { *; }
-
 # WallpaperService engine is instantiated by the framework by class name
 -keep class com.liquidstation.StationWallpaperService { *; }
 -keep class com.liquidstation.StationWallpaperService$* { *; }

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -141,8 +142,6 @@ fun GlassPillButton(
 @Composable
 fun HomePage(
     isWallpaperActive: Boolean,
-    topInset: Dp,
-    notchExpandProgress: State<Float>,
     onApplyWallpaper: () -> Unit,
     onOpenQuickSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -150,7 +149,6 @@ fun HomePage(
     val now by rememberClockNow()
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE · MMMM d", Locale.getDefault()) }
-    val clockShiftPx = with(LocalDensity.current) { 28.dp.toPx() }
 
     Box(
         modifier = modifier
@@ -162,15 +160,10 @@ fun HomePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = topInset + 74.dp)
-                .graphicsLayer {
-                    val p = notchExpandProgress.value
-                    alpha = (1f - p * 1.5f).coerceIn(0f, 1f)
-                    translationY = p * clockShiftPx
-                },
+                .statusBarsPadding()
+                .padding(top = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // The compact Dynamic Notch wraps the cutout band above topInset.
             Text(
                 text = now.format(timeFormatter),
                 color = Color.White,

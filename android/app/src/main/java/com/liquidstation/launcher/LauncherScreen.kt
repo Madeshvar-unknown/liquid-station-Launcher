@@ -83,14 +83,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.liquidstation.notch.NotchPreferences
-import com.liquidstation.notch.NotchStateRepository
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 const val PAGE_COUNT = 2
 
@@ -111,12 +107,12 @@ fun LauncherScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     var quickSettingsOpen by remember { mutableStateOf(false) }
-    var notchAppsOpen by remember { mutableStateOf(false) }
-    var notchExpanded by remember { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
-    var appsLoaded by remember { mutableStateOf(false) }
-    var dock by remember { mutableStateOf(emptyList<DockSlot>()) }
+    // Process-scoped app/dock cache (AppRepository): survives activity
+    // recreation so returning Home renders the loaded grid on frame 1.
+    val apps by AppRepository.apps.collectAsStateWithLifecycle()
+    val appsLoaded by AppRepository.appsLoaded.collectAsStateWithLifecycle()
+    val dock by AppRepository.dock.collectAsStateWithLifecycle()
 
     fun resetDrawerSearch() {
         searchQuery = ""
@@ -125,13 +121,7 @@ fun LauncherScreen(
     }
 
     LaunchedEffect(Unit) {
-        val (loadedApps, loadedDock) = withContext(Dispatchers.IO) {
-            NotchPreferences.init(context)
-            AppRepository.loadApps(context) to AppRepository.resolveDock(context)
-        }
-        apps = loadedApps
-        dock = loadedDock
-        appsLoaded = true
+        AppRepository.ensureLoaded(context)
     }
 
     // Forward only meaningful horizontal page-offset changes to the wallpaper service.
@@ -153,25 +143,8 @@ fun LauncherScreen(
         if (drawerResetSignal > 0) resetDrawerSearch()
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                notchExpanded = false
-                NotchStateRepository.setNotchExpanded(false)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(notchExpanded) {
-        NotchStateRepository.setNotchExpanded(notchExpanded)
-    }
-
     BackHandler(enabled = true) {
         when {
-            notchAppsOpen -> notchAppsOpen = false
             quickSettingsOpen -> quickSettingsOpen = false
             pagerState.currentPage > 0 -> scope.launch { pagerState.animateScrollToPage(0) }
             !isHomeLaunch -> onExit()
@@ -183,19 +156,10 @@ fun LauncherScreen(
         .only(WindowInsetsSides.Horizontal)
     val bottomNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val notchMetrics = rememberNotchMetrics()
-    val drawerTopPadding = maxOf(
-        topBarInset,
-        notchMetrics.compactTop + notchMetrics.haloDiameter
-    ) + 12.dp
+    // Standard status-bar spacing (Page 2 search below ColorOS status bar /
+    // Live Alerts pill; no custom notch geometry anymore).
+    val drawerTopPadding = topBarInset + 12.dp
     val dockSlidePx = with(density) { 120.dp.toPx() }
-
-    val notchTransition = updateTransition(targetState = notchExpanded, label = "notch_morph")
-    val notchMorphSpec = remember { spring<Float>(dampingRatio = 0.84f, stiffness = 460f) }
-    val notchExpandProgress = notchTransition.animateFloat(
-        transitionSpec = { notchMorphSpec },
-        label = "notchExpandProgress"
-    ) { if (it) 1f else 0f }
 
     val drawerScrimBrush = remember {
         Brush.verticalGradient(
@@ -229,13 +193,11 @@ fun LauncherScreen(
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize(),
-                userScrollEnabled = !quickSettingsOpen && !notchAppsOpen
+                userScrollEnabled = !quickSettingsOpen
             ) { page ->
                 when (page) {
                     0 -> HomePage(
                         isWallpaperActive = isWallpaperActive,
-                        topInset = topBarInset,
-                        notchExpandProgress = notchExpandProgress,
                         onApplyWallpaper = onApplyWallpaper,
                         onOpenQuickSettings = { quickSettingsOpen = true },
                         modifier = Modifier.fillMaxSize()
@@ -247,9 +209,9 @@ fun LauncherScreen(
                         onSearchQueryChange = { searchQuery = it },
                         topPadding = drawerTopPadding,
                         bottomInset = bottomNavPadding,
-                        isActive = pagerState.settledPage == 1 && !quickSettingsOpen && !notchAppsOpen,
-                        dimmed = notchExpanded,
-                        onListScrolled = { if (notchExpanded) notchExpanded = false },
+                        isActive = pagerState.settledPage == 1 && !quickSettingsOpen,
+                        dimmed = false,
+                        onListScrolled = {},
                         onLaunchApp = { app ->
                             resetDrawerSearch()
                             if (!AppRepository.launchApp(context, app)) {
@@ -261,23 +223,10 @@ fun LauncherScreen(
                 }
             }
 
-            if (notchExpanded && !quickSettingsOpen && !notchAppsOpen) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                notchExpanded = false
-                            }
-                        }
-                )
-            }
-
             if (dock.isNotEmpty()) {
                 DockBar(
                     dock = dock,
-                    interactive = pagerState.settledPage == 0 && !quickSettingsOpen && !notchAppsOpen,
+                    interactive = pagerState.settledPage == 0 && !quickSettingsOpen,
                     onDockClick = { slot ->
                         if (slot.glyph == DockGlyph.APPS) {
                             scope.launch { pagerState.animateScrollToPage(1) }
@@ -301,17 +250,6 @@ fun LauncherScreen(
             }
         }
 
-        // Direct child of the full-screen root Box so notch y = 0 is physical screen y = 0
-        // with no ancestor status-bar, cutout, or scaffold top padding.
-        DynamicNotch(
-            expanded = notchExpanded,
-            active = !quickSettingsOpen && !notchAppsOpen,
-            onExpandedChange = { notchExpanded = it },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .zIndex(10f)
-        )
-
         AnimatedVisibility(
             visible = quickSettingsOpen,
             enter = fadeIn(),
@@ -328,40 +266,6 @@ fun LauncherScreen(
         }
 
         AnimatedVisibility(
-            visible = notchAppsOpen,
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.34f))
-                    .pointerInput(Unit) {
-                        detectTapGestures { notchAppsOpen = false }
-                    }
-            )
-        }
-
-        AnimatedVisibility(
-            visible = notchAppsOpen,
-            enter = slideInVertically { it / 3 } + fadeIn(),
-            exit = slideOutVertically { it / 3 } + fadeOut(),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .windowInsetsPadding(horizontalSafeInsets)
-                .padding(bottom = bottomNavPadding)
-        ) {
-            NotchAppsSheet(
-                apps = apps,
-                loaded = appsLoaded,
-                onDismiss = { notchAppsOpen = false },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            )
-        }
-
-        AnimatedVisibility(
             visible = quickSettingsOpen,
             enter = slideInVertically { it / 3 } + fadeIn(),
             exit = slideOutVertically { it / 3 } + fadeOut(),
@@ -372,7 +276,6 @@ fun LauncherScreen(
         ) {
             QuickSettingsPanel(
                 isWallpaperActive = isWallpaperActive,
-                apps = apps,
                 onApplyWallpaper = {
                     quickSettingsOpen = false
                     onApplyWallpaper()
@@ -380,22 +283,6 @@ fun LauncherScreen(
                 onOpenDrawer = {
                     quickSettingsOpen = false
                     scope.launch { pagerState.animateScrollToPage(1) }
-                },
-                onOpenNotchApps = {
-                    quickSettingsOpen = false
-                    notchAppsOpen = true
-                },
-                onOpenNotificationAccess = {
-                    quickSettingsOpen = false
-                    try {
-                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                    } catch (_: Exception) {
-                        Toast.makeText(
-                            context,
-                            "Unable to open notification access settings",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -461,27 +348,10 @@ private fun DockButton(slot: DockSlot, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun QuickSettingsPanel(
     isWallpaperActive: Boolean,
-    apps: List<AppEntry>,
     onApplyWallpaper: () -> Unit,
     onOpenDrawer: () -> Unit,
-    onOpenNotchApps: () -> Unit,
-    onOpenNotificationAccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val hasNotificationAccess by NotchStateRepository.hasNotificationAccess.collectAsStateWithLifecycle()
-    val allowedNotchPackages by NotchPreferences.allowedPackages.collectAsStateWithLifecycle()
-    val notchAppsSummary = remember(allowedNotchPackages, apps) {
-        when {
-            allowedNotchPackages.isEmpty() -> "Off · Tap to choose apps"
-            allowedNotchPackages.size == 1 -> {
-                val pkg = allowedNotchPackages.first()
-                apps.firstOrNull { it.packageName == pkg }?.label
-                    ?: if (pkg == "com.whatsapp" || pkg == "com.whatsapp.w4b") "WhatsApp"
-                    else "1 app enabled"
-            }
-            else -> "${allowedNotchPackages.size} apps enabled"
-        }
-    }
     Column(
         modifier = modifier
             .smokedLiquidGlass(cornerRadius = 30.dp, topAlpha = 0.44f, bottomAlpha = 0.56f)
@@ -530,78 +400,6 @@ private fun QuickSettingsPanel(
                     .size(9.dp)
                     .background(
                         if (isWallpaperActive) Color(0xFF9CE9C0) else Color.White.copy(alpha = 0.35f),
-                        CircleShape
-                    )
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onOpenNotificationAccess)
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Notification & Media Access",
-                    color = Color.White,
-                    fontFamily = InterFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = if (hasNotificationAccess) "Granted · Live music controls ready" else "Tap to enable",
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontFamily = InterFont,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 12.sp
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .background(
-                        if (hasNotificationAccess) Color(0xFF9CE9C0) else Color.White.copy(alpha = 0.35f),
-                        CircleShape
-                    )
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .clickable(onClick = onOpenNotchApps)
-                .padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Notch Apps",
-                    color = Color.White,
-                    fontFamily = InterFont,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = notchAppsSummary,
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontFamily = InterFont,
-                    fontWeight = FontWeight.Normal,
-                    fontSize = 12.sp
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .background(
-                        if (allowedNotchPackages.isNotEmpty()) Color(0xFF9CE9C0) else Color.White.copy(alpha = 0.35f),
                         CircleShape
                     )
             )

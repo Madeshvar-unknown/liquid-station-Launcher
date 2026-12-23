@@ -35,3 +35,5 @@ Keep package and method names 100% identical across `NativeBridge.kt` and `rust-
 - After editing Rust, verify with: `cargo check --target aarch64-linux-android` (or `cargo ndk -t arm64-v8a build`).
 - After editing Kotlin, verify with: `./gradlew assembleDebug`.
 - Keep changes minimal and modular. Do not build V2 features (2.5D train interior, Water-Ripple Radial Pie) during V1.
+
+> Note: The custom Dynamic Notch and `StationNotificationListener` were intentionally removed in favor of native ColorOS Live Alerts; notch/media-notification rules above no longer apply.
