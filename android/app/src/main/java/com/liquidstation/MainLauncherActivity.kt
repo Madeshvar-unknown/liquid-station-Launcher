@@ -4,7 +4,9 @@ import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -20,6 +22,7 @@ import com.liquidstation.launcher.AppRepository
 import com.liquidstation.launcher.LauncherScreen
 import com.liquidstation.launcher.LiquidLauncherTheme
 import com.liquidstation.launcher.PAGE_COUNT
+import com.liquidstation.notch.NotchStateRepository
 import java.util.concurrent.Executors
 
 class MainLauncherActivity : ComponentActivity() {
@@ -36,8 +39,16 @@ class MainLauncherActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb())
         )
         window.isNavigationBarContrastEnforced = false
+        window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else {
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         isHomeLaunch = intent?.hasCategory(Intent.CATEGORY_HOME) == true
         refreshWallpaperActive()
+        NotchStateRepository.refreshNotificationAccess(this)
         configureWallpaperSteps()
         setContent {
             LiquidLauncherTheme {
@@ -64,6 +75,7 @@ class MainLauncherActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshWallpaperActive()
+        NotchStateRepository.refreshNotificationAccess(this)
         forwardWallpaperOffset(lastScrollOffset)
     }
 

@@ -1,9 +1,14 @@
 package com.liquidstation.launcher
 
+import android.content.Intent
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -60,13 +65,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.liquidstation.notch.NotchStateRepository
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -93,6 +102,7 @@ fun LauncherScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
     var quickSettingsOpen by remember { mutableStateOf(false) }
+    var notchExpanded by remember { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
     var appsLoaded by remember { mutableStateOf(false) }
@@ -146,7 +156,16 @@ fun LauncherScreen(
         .only(WindowInsetsSides.Horizontal)
     val bottomNavPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val topBarInset = topSafeInsets.asPaddingValues().calculateTopPadding()
+    val cutoutTopInset = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+    val notchTop = rememberCutoutTopOffset(pillHeight = 36.dp, cutoutTopInset = cutoutTopInset)
     val dockSlidePx = with(density) { 120.dp.toPx() }
+
+    val notchTransition = updateTransition(targetState = notchExpanded, label = "notch_morph")
+    val notchMorphSpec = remember { spring<Float>(dampingRatio = 0.84f, stiffness = 460f) }
+    val notchExpandProgress = notchTransition.animateFloat(
+        transitionSpec = { notchMorphSpec },
+        label = "notchExpandProgress"
+    ) { if (it) 1f else 0f }
 
     val drawerScrimBrush = remember {
         Brush.verticalGradient(
@@ -186,6 +205,7 @@ fun LauncherScreen(
                     0 -> HomePage(
                         isWallpaperActive = isWallpaperActive,
                         topInset = topBarInset,
+                        notchExpandProgress = notchExpandProgress,
                         onApplyWallpaper = onApplyWallpaper,
                         onOpenQuickSettings = { quickSettingsOpen = true },
                         modifier = Modifier.fillMaxSize()
@@ -208,6 +228,28 @@ fun LauncherScreen(
                     )
                 }
             }
+
+            if (notchExpanded && pagerState.settledPage == 0 && !quickSettingsOpen) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectTapGestures { notchExpanded = false }
+                        }
+                )
+            }
+
+            DynamicNotch(
+                pagerState = pagerState,
+                transition = notchTransition,
+                expandProgress = notchExpandProgress,
+                expanded = notchExpanded,
+                active = pagerState.settledPage == 0 && !quickSettingsOpen,
+                onExpandedChange = { notchExpanded = it },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = notchTop)
+            )
 
             if (dock.isNotEmpty()) {
                 DockBar(
@@ -270,10 +312,40 @@ fun LauncherScreen(
                     quickSettingsOpen = false
                     scope.launch { pagerState.animateScrollToPage(1) }
                 },
+                onOpenNotificationAccess = {
+                    quickSettingsOpen = false
+                    try {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            context,
+                            "Unable to open notification access settings",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 12.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun rememberCutoutTopOffset(pillHeight: Dp, cutoutTopInset: Dp): Dp {
+    val view = LocalView.current
+    val density = LocalDensity.current
+    return remember(view, density, cutoutTopInset, pillHeight) {
+        val rect = view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull()
+        if (rect != null && rect.bottom > rect.top) {
+            val centerPx = (rect.top + rect.bottom) * 0.5f
+            val pillPx = with(density) { pillHeight.toPx() }
+            with(density) { (centerPx - pillPx * 0.5f).coerceAtLeast(4.dp.toPx()).toDp() }
+        } else if (cutoutTopInset > pillHeight) {
+            ((cutoutTopInset - pillHeight) * 0.5f).coerceAtLeast(6.dp)
+        } else {
+            8.dp
         }
     }
 }
@@ -336,8 +408,10 @@ private fun QuickSettingsPanel(
     isWallpaperActive: Boolean,
     onApplyWallpaper: () -> Unit,
     onOpenDrawer: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val hasNotificationAccess by NotchStateRepository.hasNotificationAccess.collectAsStateWithLifecycle()
     Column(
         modifier = modifier
             .smokedLiquidGlass(cornerRadius = 30.dp, topAlpha = 0.44f, bottomAlpha = 0.56f)
@@ -390,7 +464,43 @@ private fun QuickSettingsPanel(
                     )
             )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(onClick = onOpenNotificationAccess)
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Notification & Media Access",
+                    color = Color.White,
+                    fontFamily = InterFont,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = if (hasNotificationAccess) "Granted · Live music controls ready" else "Tap to enable",
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontFamily = InterFont,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 12.sp
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(9.dp)
+                    .background(
+                        if (hasNotificationAccess) Color(0xFF9CE9C0) else Color.White.copy(alpha = 0.35f),
+                        CircleShape
+                    )
+            )
+        }
+        Spacer(Modifier.height(12.dp))
         GlassPillButton(
             text = if (isWallpaperActive) "Change Live Wallpaper" else "Apply Live Wallpaper",
             onClick = onApplyWallpaper,

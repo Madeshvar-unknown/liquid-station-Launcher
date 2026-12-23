@@ -37,6 +37,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -57,6 +58,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
@@ -128,6 +130,7 @@ fun GlassPillButton(
 fun HomePage(
     isWallpaperActive: Boolean,
     topInset: Dp,
+    notchExpandProgress: State<Float>,
     onApplyWallpaper: () -> Unit,
     onOpenQuickSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -141,6 +144,7 @@ fun HomePage(
     }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault()) }
     val dateFormatter = remember { DateTimeFormatter.ofPattern("EEEE · MMMM d", Locale.getDefault()) }
+    val clockShiftPx = with(LocalDensity.current) { 28.dp.toPx() }
 
     Box(
         modifier = modifier
@@ -152,10 +156,15 @@ fun HomePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = topInset + 10.dp),
+                .padding(top = topInset + 32.dp)
+                .graphicsLayer {
+                    val p = notchExpandProgress.value
+                    alpha = (1f - p * 1.4f).coerceIn(0f, 1f)
+                    translationY = p * clockShiftPx
+                },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Notch pill stays hidden until Ticket 4 supplies real media/notification state.
+            // The compact Dynamic Notch wraps the cutout band above topInset.
             Text(
                 text = now.format(timeFormatter),
                 color = Color.White,
