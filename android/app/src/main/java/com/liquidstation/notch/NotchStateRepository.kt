@@ -103,13 +103,18 @@ object NotchStateRepository {
         notchExpanded = expanded
     }
 
+    @Volatile
+    internal var onMediaDismissed: (() -> Unit)? = null
+
     /**
      * Explicit user dismissal from the expanded Vinyl Card (only while paused).
-     * Pausing alone never clears media; the session stays alive until removed or dismissed.
+     * Pausing alone never clears media; the session stays alive until removed, timed out or dismissed.
      */
     @Synchronized
     internal fun dismissMedia() {
+        val handler = onMediaDismissed
         resetMedia()
+        handler?.invoke()
     }
 
     @Synchronized
@@ -123,6 +128,25 @@ object NotchStateRepository {
         if (_mediaState.value == MediaState()) return
         _mediaState.value = MediaState()
         rebuildItems()
+    }
+
+    /** Evict transient notification thumbnails and album art on UI hide / low memory. */
+    @Synchronized
+    internal fun trimTransientBitmaps() {
+        val media = _mediaState.value
+        if (media.albumArt != null) {
+            _mediaState.value = media.copy(albumArt = null)
+        }
+        var changed = false
+        val iterator = notificationQueue.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (entry.value.smallIcon != null) {
+                entry.setValue(entry.value.copy(smallIcon = null))
+                changed = true
+            }
+        }
+        if (media.albumArt != null || changed) rebuildItems()
     }
 
     @Synchronized

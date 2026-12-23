@@ -185,9 +185,9 @@ fun LauncherScreen(
     val topBarInset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val notchMetrics = rememberNotchMetrics()
     val drawerTopPadding = maxOf(
-        topBarInset + 4.dp,
-        notchMetrics.compactTop + notchMetrics.haloDiameter + 12.dp
-    )
+        topBarInset,
+        notchMetrics.compactTop + notchMetrics.haloDiameter
+    ) + 12.dp
     val dockSlidePx = with(density) { 120.dp.toPx() }
 
     val notchTransition = updateTransition(targetState = notchExpanded, label = "notch_morph")
@@ -274,15 +274,6 @@ fun LauncherScreen(
                 )
             }
 
-            DynamicNotch(
-                expanded = notchExpanded,
-                active = !quickSettingsOpen && !notchAppsOpen,
-                onExpandedChange = { notchExpanded = it },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .zIndex(10f)
-            )
-
             if (dock.isNotEmpty()) {
                 DockBar(
                     dock = dock,
@@ -309,6 +300,17 @@ fun LauncherScreen(
                 )
             }
         }
+
+        // Direct child of the full-screen root Box so notch y = 0 is physical screen y = 0
+        // with no ancestor status-bar, cutout, or scaffold top padding.
+        DynamicNotch(
+            expanded = notchExpanded,
+            active = !quickSettingsOpen && !notchAppsOpen,
+            onExpandedChange = { notchExpanded = it },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .zIndex(10f)
+        )
 
         AnimatedVisibility(
             visible = quickSettingsOpen,

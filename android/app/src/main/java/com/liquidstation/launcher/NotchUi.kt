@@ -71,6 +71,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -87,7 +89,7 @@ enum class NotchDisplayState { PEEK, BANNER, EXPANDED }
 
 private data class CameraGeometry(val diameter: Dp, val centerY: Dp)
 
-private val PEEK_RING_EXTRA_DP = 6.dp
+private val PEEK_RING_EXTRA_DP = 4.dp
 private val CAMERA_CENTER_Y_OFFSET_DP = 0.dp
 private val MEDIA_BANNER_WIDTH_DP = 160.dp
 private val NOTIF_BANNER_WIDTH_DP = 196.dp
@@ -106,7 +108,7 @@ internal fun rememberNotchMetrics(): NotchMetrics {
         withFrameNanos { }
         insetsSettled = true
     }
-    val camera = if (insetsSettled) cameraGeometry() else CameraGeometry(26.dp, 18.dp)
+    val camera = if (insetsSettled) cameraGeometry() else CameraGeometry(25.dp, 23.dp)
     val haloDiameter = camera.diameter + PEEK_RING_EXTRA_DP
     val compactTop = (camera.centerY + CAMERA_CENTER_Y_OFFSET_DP - haloDiameter / 2f).coerceAtLeast(0.dp)
     return NotchMetrics(
@@ -123,40 +125,64 @@ private fun cameraGeometry(): CameraGeometry {
     val density = LocalDensity.current
     return with(density) {
         val cutout = view.rootWindowInsets?.displayCutout
-        // API 31+: prefer the real cutout path when it is roughly circular.
-        if (cutout != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val path = cutout.cutoutPath
-            if (path != null) {
-                val boundsF = RectF()
-                path.computeBounds(boundsF, true)
-                if (!boundsF.isEmpty) {
-                    val ratio = boundsF.height() / boundsF.width()
-                    if (ratio in 0.75f..1.35f) {
-                        val diameterPx = maxOf(boundsF.width(), boundsF.height())
-                        return@with CameraGeometry(
-                            diameter = diameterPx.toDp().coerceIn(20.dp, 36.dp),
-                            centerY = boundsF.centerY().toDp()
-                        )
-                    }
+        val insets = ViewCompat.getRootWindowInsets(view)
+        val statusBarHeightPx = insets
+            ?.getInsets(WindowInsetsCompat.Type.statusBars())
+            ?.top
+            ?.toFloat() ?: 0f
+        val rect = cutout?.boundingRectTop
+        val pathBounds = if (cutout != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            cutout.cutoutPath?.let { path ->
+                RectF().also { bounds -> path.computeBounds(bounds, true) }
+            }?.takeUnless { it.isEmpty }
+        } else {
+            null
+        }
+        // Pure circular cutout path (no bridge up to y = 0): use exact path bounds.
+        if (pathBounds != null && pathBounds.top > 1f) {
+            val diameterPx = minOf(pathBounds.width(), pathBounds.height())
+            if (diameterPx > 0f) {
+                return@with CameraGeometry(
+                    diameter = diameterPx.toDp().coerceIn(20.dp, 36.dp),
+                    centerY = pathBounds.centerY().toDp()
+                )
+            }
+        }
+        // ColorOS bridges cutoutPath up to y = 0 and pads boundingRectTop downward.
+        // Derive the circular lens diameter from the smaller width/lens dimension and
+        // center it on the true status-bar lens center instead of rect.bottom.
+        val widthPx = pathBounds?.width()?.takeIf { it > 0f }
+            ?: rect?.width()?.toFloat()
+            ?: 0f
+        if (widthPx > 0f) {
+            val rectHeightPx = rect?.height()?.toFloat() ?: 0f
+            val diameterPx = if (pathBounds != null) {
+                minOf(pathBounds.width(), pathBounds.height())
+            } else if (rectHeightPx > widthPx * 1.15f) {
+                widthPx
+            } else {
+                minOf(widthPx, rectHeightPx.takeIf { it > 0f } ?: widthPx)
+            }
+            var centerYPx = if (statusBarHeightPx > 0f) {
+                statusBarHeightPx / 2f
+            } else if (rect != null) {
+                rect.exactCenterY()
+            } else {
+                diameterPx / 2f
+            }
+            if (rect != null) {
+                val minCenter = rect.top + diameterPx / 2f
+                val maxCenter = rect.bottom - diameterPx / 2f
+                if (minCenter <= maxCenter) {
+                    centerYPx = centerYPx.coerceIn(minCenter, maxCenter)
                 }
             }
-        }
-        // Fallback: boundingRectTop includes the strip above the lens, so derive the
-        // circular lens diameter from its width and anchor upward from the bottom edge.
-        val rect = cutout?.boundingRectTop
-        if (rect != null && rect.width() > 0 && rect.height() > 0) {
-            val diameterPx = if (rect.height() > rect.width() * 1.15f) {
-                rect.width().toFloat()
-            } else {
-                minOf(rect.width(), rect.height()).toFloat()
-            }
-            CameraGeometry(
+            return@with CameraGeometry(
                 diameter = diameterPx.toDp().coerceIn(20.dp, 36.dp),
-                centerY = (rect.bottom - diameterPx / 2f).toDp()
+                centerY = centerYPx.toDp()
             )
-        } else {
-            CameraGeometry(diameter = 26.dp, centerY = 18.dp)
         }
+        CameraGeometry(diameter = 25.dp, centerY = 23.dp)
     }
 }
 
@@ -268,12 +294,9 @@ fun DynamicNotch(
         onExpandedChangeLatest(false)
     }
 
-    // Retain the last queue briefly so the collapse animation can play out.
-    var retainedItems by remember { mutableStateOf<List<NotchItem>>(emptyList()) }
-    LaunchedEffect(items) {
-        if (items.isNotEmpty()) retainedItems = items
-    }
-    val renderItems = if (items.isNotEmpty()) items else retainedItems
+    // Strict empty-state hide: when no media and no allowed notifications exist,
+    // render zero notch composables so no idle black dot can ever remain around the lens.
+    val renderItems = if (hasContent) items else emptyList()
 
     val notchPager = rememberPagerState(pageCount = { renderItems.size.coerceAtLeast(1) })
     var focusedKey by remember { mutableStateOf<String?>(null) }
@@ -415,7 +438,7 @@ fun DynamicNotch(
     val emergeAlpha by emergence.animateFloat(transitionSpec = { emergenceSpec }, label = "emergeAlpha") {
         if (it) 1f else 0f
     }
-    val showNotch = hasContent || emergeAlpha > 0.01f
+    if (!hasContent || renderItems.isEmpty()) return
 
     Box(
         modifier = modifier
@@ -423,8 +446,7 @@ fun DynamicNotch(
             .height(rootHeight),
         contentAlignment = Alignment.TopCenter
     ) {
-        if (showNotch && renderItems.isNotEmpty()) {
-            Box(modifier = Modifier.padding(top = compactTop)) {
+        Box(modifier = Modifier.padding(top = compactTop)) {
                 Box(
                     modifier = Modifier.graphicsLayer {
                         transformOrigin = TransformOrigin(0.5f, 0.5f)
@@ -463,7 +485,6 @@ fun DynamicNotch(
                         onLaunchNotification = { preview -> launchNotificationPreview(context, preview) }
                     )
                 }
-            }
         }
     }
 }

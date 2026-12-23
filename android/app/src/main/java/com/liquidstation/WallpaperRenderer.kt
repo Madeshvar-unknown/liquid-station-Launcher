@@ -16,6 +16,8 @@ internal class WallpaperRenderer(
 ) : Choreographer.FrameCallback {
     private val choreographer by lazy { Choreographer.getInstance() }
     private var active = false
+    var ambientRate: AmbientRate = AmbientRateSignal.powerState.value.ambientRate
+        private set
     private var surface: Surface? = null
     private var width = 0
     private var height = 0
@@ -68,6 +70,8 @@ internal class WallpaperRenderer(
 
     override fun doFrame(frameTimeNanos: Long) {
         if (!active || egl == null || surface?.isValid != true) return
+        // Hook for Ticket 5.2's Choreographer governor (15 FPS reduced / 20 FPS idle).
+        ambientRate = AmbientRateSignal.powerState.value.ambientRate
         val dt = if (lastFrame == 0L) 0f else (frameTimeNanos - lastFrame) * 1e-9f
         lastFrame = frameTimeNanos
         try {

@@ -6,12 +6,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.Icon
 import android.service.notification.StatusBarNotification
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlin.math.roundToInt
 
 internal const val ALBUM_ART_MAX_PX = 160
+internal const val TITLE_MAX_CHARS = 60
+internal const val TEXT_MAX_CHARS = 100
 private const val SMALL_ICON_MAX_PX = 72
 
 internal fun Bitmap.downscaleForNotch(maxSize: Int): Bitmap {
@@ -32,9 +35,10 @@ internal fun decodeAlbumArt(source: Bitmap?): ImageBitmap? {
     }
 }
 
-internal fun decodeSmallIcon(context: Context, notification: Notification): ImageBitmap? {
+internal fun decodeSmallIcon(context: Context, icon: Icon?): ImageBitmap? {
+    if (icon == null) return null
     return try {
-        val drawable: Drawable = notification.smallIcon?.loadDrawable(context) ?: return null
+        val drawable: Drawable = icon.loadDrawable(context) ?: return null
         val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 48
         val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 48
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -73,7 +77,12 @@ internal fun isUserRelevantNotification(
     val notification = sbn.notification ?: return false
     if (notification.flags and Notification.FLAG_ONGOING_EVENT != 0) return false
     if (notification.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
-    if (notification.category == Notification.CATEGORY_TRANSPORT) return false
+    when (notification.category) {
+        Notification.CATEGORY_TRANSPORT,
+        Notification.CATEGORY_CALL,
+        Notification.CATEGORY_NAVIGATION,
+        Notification.CATEGORY_PROGRESS -> return false
+    }
     if (notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return false
     if (importance != null && importance <= NotificationManager.IMPORTANCE_LOW) return false
     return extractNotificationTitle(notification).isNotEmpty() ||

@@ -260,10 +260,10 @@ private fun SeekTimestamps(
     scrubFraction: Float
 ) {
     var tick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(isExpanded, lifecycleResumed) {
-        if (!isExpanded || !lifecycleResumed) return@LaunchedEffect
+    LaunchedEffect(isExpanded, lifecycleResumed, media.isPlaying) {
+        if (!isExpanded || !lifecycleResumed || !media.isPlaying) return@LaunchedEffect
         while (true) {
-            delay(500L)
+            delay(1_000L)
             tick++
         }
     }

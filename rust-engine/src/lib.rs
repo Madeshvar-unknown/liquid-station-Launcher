@@ -8,7 +8,11 @@ use jni::{
     JNIEnv,
 };
 use renderer::Renderer;
-use std::{cell::RefCell, time::Instant};
+use std::{
+    cell::RefCell,
+    panic::{catch_unwind, AssertUnwindSafe},
+    time::Instant,
+};
 
 #[cfg(target_os = "android")]
 mod android_log {
@@ -59,23 +63,29 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeInit(
     width: jint,
     height: jint,
 ) {
-    let result = unsafe {
-        asset::load(env.get_raw(), asset_manager.as_raw()).and_then(|image| {
-            let fmt = if image.rgba { "RGBA" } else { "RGB" };
-            let (w, h) = (image.width, image.height);
-            let renderer = Renderer::new(image, width, height)?;
-            android_log::info(&format!(
-                "Loaded and bound station_bg.png ({w}x{h} {fmt}) for viewport {width}x{height}"
-            ));
-            Ok(renderer)
-        })
-    };
-    match result {
-        Ok(renderer) => ENGINE.with(|slot| *slot.borrow_mut() = Some(renderer)),
-        Err(message) => {
-            android_log::error(&format!("nativeInit failed: {message}"));
-            let _ = env.throw_new("java/lang/IllegalStateException", message);
+    let guarded = catch_unwind(AssertUnwindSafe(|| {
+        let result = unsafe {
+            asset::load(env.get_raw(), asset_manager.as_raw()).and_then(|image| {
+                let fmt = if image.rgba { "RGBA" } else { "RGB" };
+                let (w, h) = (image.width, image.height);
+                let renderer = Renderer::new(image, width, height)?;
+                android_log::info(&format!(
+                    "Loaded and bound station_bg.png ({w}x{h} {fmt}) for viewport {width}x{height}"
+                ));
+                Ok(renderer)
+            })
+        };
+        match result {
+            Ok(renderer) => ENGINE.with(|slot| *slot.borrow_mut() = Some(renderer)),
+            Err(message) => {
+                android_log::error(&format!("nativeInit failed: {message}"));
+                let _ = env.throw_new("java/lang/IllegalStateException", message);
+            }
         }
+    }));
+    if guarded.is_err() {
+        android_log::error("nativeInit panicked");
+        let _ = env.throw_new("java/lang/IllegalStateException", "nativeInit panicked");
     }
 }
 
@@ -86,11 +96,17 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeResize(
     width: jint,
     height: jint,
 ) {
-    ENGINE.with(|slot| {
-        if let Some(engine) = slot.borrow().as_ref() {
-            unsafe { engine.resize(width, height) }
-        }
-    });
+    if catch_unwind(AssertUnwindSafe(|| {
+        ENGINE.with(|slot| {
+            if let Some(engine) = slot.borrow().as_ref() {
+                unsafe { engine.resize(width, height) }
+            }
+        });
+    }))
+    .is_err()
+    {
+        android_log::error("nativeResize panicked");
+    }
 }
 
 #[no_mangle]
@@ -101,14 +117,20 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeRender(
     scroll_offset: jfloat,
     _drawer_progress: jfloat,
 ) {
-    ENGINE.with(|slot| {
-        if let Some(engine) = slot.borrow_mut().as_mut() {
-            if let Err(message) = unsafe { engine.render(delta_time_sec, scroll_offset) } {
-                android_log::error(&format!("nativeRender failed: {message}"));
-                let _ = env.throw_new("java/lang/IllegalStateException", message);
+    let guarded = catch_unwind(AssertUnwindSafe(|| {
+        ENGINE.with(|slot| {
+            if let Some(engine) = slot.borrow_mut().as_mut() {
+                if let Err(message) = unsafe { engine.render(delta_time_sec, scroll_offset) } {
+                    android_log::error(&format!("nativeRender failed: {message}"));
+                    let _ = env.throw_new("java/lang/IllegalStateException", message);
+                }
             }
-        }
-    });
+        });
+    }));
+    if guarded.is_err() {
+        android_log::error("nativeRender panicked");
+        let _ = env.throw_new("java/lang/IllegalStateException", "nativeRender panicked");
+    }
 }
 
 #[no_mangle]
@@ -119,11 +141,17 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeOnTouch(
     _y: jfloat,
     _action: jint,
 ) {
-    ENGINE.with(|slot| {
-        if let Some(engine) = slot.borrow_mut().as_mut() {
-            engine.governor.input(Instant::now());
-        }
-    });
+    if catch_unwind(AssertUnwindSafe(|| {
+        ENGINE.with(|slot| {
+            if let Some(engine) = slot.borrow_mut().as_mut() {
+                engine.governor.input(Instant::now());
+            }
+        });
+    }))
+    .is_err()
+    {
+        android_log::error("nativeOnTouch panicked");
+    }
 }
 
 #[no_mangle]
@@ -131,7 +159,13 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeDestroy(
     _env: JNIEnv,
     _class: JClass,
 ) {
-    ENGINE.with(|slot| {
-        slot.borrow_mut().take();
-    });
+    if catch_unwind(AssertUnwindSafe(|| {
+        ENGINE.with(|slot| {
+            slot.borrow_mut().take();
+        });
+    }))
+    .is_err()
+    {
+        android_log::error("nativeDestroy panicked");
+    }
 }

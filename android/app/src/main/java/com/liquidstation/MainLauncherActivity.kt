@@ -2,10 +2,14 @@ package com.liquidstation
 
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -18,6 +22,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
 import com.liquidstation.launcher.AppRepository
 import com.liquidstation.launcher.LauncherScreen
 import com.liquidstation.launcher.LiquidLauncherTheme
@@ -31,9 +37,20 @@ class MainLauncherActivity : ComponentActivity() {
     private var drawerResetSignal by mutableIntStateOf(0)
     private var lastScrollOffset = 0f
     private val wallpaperExecutor = Executors.newSingleThreadExecutor()
+    private val powerManager by lazy { getSystemService(PowerManager::class.java) }
+    private var ambientWatching = false
+    private val powerSaveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            AmbientRateSignal.updatePowerSaveMode(powerManager.isPowerSaveMode)
+        }
+    }
+    private val thermalListener = PowerManager.OnThermalStatusChangedListener { status ->
+        AmbientRateSignal.updateThermalRestricted(status >= PowerManager.THERMAL_STATUS_MODERATE)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb()),
             navigationBarStyle = SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb())
@@ -71,6 +88,23 @@ class MainLauncherActivity : ComponentActivity() {
         drawerResetSignal++
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (ambientWatching) return
+        ambientWatching = true
+        AmbientRateSignal.updatePowerSaveMode(powerManager.isPowerSaveMode)
+        AmbientRateSignal.updateThermalRestricted(
+            powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
+        )
+        ContextCompat.registerReceiver(
+            this,
+            powerSaveReceiver,
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        powerManager.addThermalStatusListener(thermalListener)
+    }
+
     override fun onResume() {
         super.onResume()
         refreshWallpaperActiveAsync()
@@ -80,9 +114,42 @@ class MainLauncherActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         drawerResetSignal++
+        if (ambientWatching) {
+            ambientWatching = false
+            try {
+                unregisterReceiver(powerSaveReceiver)
+            } catch (_: IllegalArgumentException) {
+            }
+            powerManager.removeThermalStatusListener(thermalListener)
+            AmbientRateSignal.updatePowerSaveMode(false)
+            AmbientRateSignal.updateThermalRestricted(false)
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level == TRIM_MEMORY_UI_HIDDEN || level == TRIM_MEMORY_BACKGROUND) trimTransientCaches()
+    }
+
+    override fun onLowMemory() {
+        trimTransientCaches()
+        super.onLowMemory()
+    }
+
+    private fun trimTransientCaches() {
+        // Keep the active wallpaper texture and dock glyphs warm; drop transient notch bitmaps.
+        NotchStateRepository.trimTransientBitmaps()
     }
 
     override fun onDestroy() {
+        if (ambientWatching) {
+            ambientWatching = false
+            try {
+                unregisterReceiver(powerSaveReceiver)
+            } catch (_: IllegalArgumentException) {
+            }
+            powerManager.removeThermalStatusListener(thermalListener)
+        }
         wallpaperExecutor.shutdownNow()
         super.onDestroy()
     }

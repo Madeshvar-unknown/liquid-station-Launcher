@@ -13,6 +13,13 @@ png = "0.18"
 [build-dependencies]
 gl_generator = "0.14"
 
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
 # The debug APK also decodes a four-megapixel PNG on surface creation.
 [profile.dev.package."*"]
 opt-level = 2
