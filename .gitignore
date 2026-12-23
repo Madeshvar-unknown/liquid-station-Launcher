@@ -1,0 +1,6 @@
+/rust-engine/target/
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
+/android/**/build/
+/android/app/src/main/jniLibs/*/libliquid_station_engine.so

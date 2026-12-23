@@ -42,3 +42,6 @@
   - Page 3: Agenda/Calendar, Quick Notes, Focus Timer
 - Add lock-screen mode in `StationWallpaperService` to render the clear Liquid Glass spinning vinyl music card at the bottom over the water when locked.
 - **Done when:** All 3 pages swipe smoothly, dock stays pinned, and lock screen displays the live vinyl card cleanly below the native ColorOS clock.
+
+## Later Polish
+- TODO (Later): Add lightweight scrolling cloud texture (256x256) in the wallpaper shader/engine; deferred from Ticket 3.
