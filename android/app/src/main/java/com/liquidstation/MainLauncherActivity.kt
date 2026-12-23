@@ -1,5 +1,6 @@
 package com.liquidstation
 
+import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
@@ -10,6 +11,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -18,11 +20,14 @@ import com.liquidstation.launcher.AppRepository
 import com.liquidstation.launcher.LauncherScreen
 import com.liquidstation.launcher.LiquidLauncherTheme
 import com.liquidstation.launcher.PAGE_COUNT
+import java.util.concurrent.Executors
 
 class MainLauncherActivity : ComponentActivity() {
     private var wallpaperActive by mutableStateOf(false)
     private var isHomeLaunch by mutableStateOf(false)
+    private var drawerResetSignal by mutableIntStateOf(0)
     private var lastScrollOffset = 0f
+    private val wallpaperExecutor = Executors.newSingleThreadExecutor()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +44,7 @@ class MainLauncherActivity : ComponentActivity() {
                 LauncherScreen(
                     isWallpaperActive = wallpaperActive,
                     isHomeLaunch = isHomeLaunch,
+                    drawerResetSignal = drawerResetSignal,
                     onApplyWallpaper = ::applyLiveWallpaper,
                     onScrollOffset = ::forwardWallpaperOffset,
                     onExit = { finish() }
@@ -52,6 +58,7 @@ class MainLauncherActivity : ComponentActivity() {
         setIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) isHomeLaunch = true
         if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) isHomeLaunch = false
+        drawerResetSignal++
     }
 
     override fun onResume() {
@@ -60,34 +67,50 @@ class MainLauncherActivity : ComponentActivity() {
         forwardWallpaperOffset(lastScrollOffset)
     }
 
+    override fun onStop() {
+        super.onStop()
+        drawerResetSignal++
+    }
+
+    override fun onDestroy() {
+        wallpaperExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
     private fun refreshWallpaperActive() {
         wallpaperActive = AppRepository.isStationWallpaperActive(this)
     }
 
     private fun configureWallpaperSteps() {
-        try {
-            val step = 1f / (PAGE_COUNT - 1).coerceAtLeast(1)
-            android.app.WallpaperManager.getInstance(this).setWallpaperOffsetSteps(step, 0f)
-        } catch (_: Exception) {
-            // Wallpaper service may not be ready yet; offsets are still forwarded on scroll.
+        val appContext = applicationContext
+        wallpaperExecutor.execute {
+            try {
+                val step = 1f / (PAGE_COUNT - 1).coerceAtLeast(1)
+                WallpaperManager.getInstance(appContext).setWallpaperOffsetSteps(step, 0f)
+            } catch (_: Exception) {
+                // Wallpaper service may not be ready yet; offsets are still forwarded on scroll.
+            }
         }
     }
 
     private fun forwardWallpaperOffset(offset: Float) {
         lastScrollOffset = offset.coerceIn(0f, 1f)
         val token = window?.decorView?.windowToken ?: return
-        try {
-            android.app.WallpaperManager.getInstance(this)
-                .setWallpaperOffsets(token, lastScrollOffset, 0f)
-        } catch (_: Exception) {
-            // Ignore: no live wallpaper attached or window token not yet valid.
+        val value = lastScrollOffset
+        val appContext = applicationContext
+        wallpaperExecutor.execute {
+            try {
+                WallpaperManager.getInstance(appContext).setWallpaperOffsets(token, value, 0f)
+            } catch (_: Exception) {
+                // Ignore: no live wallpaper attached or window token not yet valid.
+            }
         }
     }
 
     private fun applyLiveWallpaper() {
         val component = ComponentName(this, StationWallpaperService::class.java)
-        val direct = Intent(android.app.WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
-            putExtra(android.app.WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component)
+        val direct = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
+            putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, component)
         }
         try {
             startActivity(direct)
@@ -100,7 +123,7 @@ class MainLauncherActivity : ComponentActivity() {
             // Fall through to the generic chooser.
         }
         try {
-            startActivity(Intent(android.app.WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            startActivity(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
         } catch (_: Exception) {
             Toast.makeText(this, "Unable to open live wallpaper picker on this device", Toast.LENGTH_LONG).show()
         }

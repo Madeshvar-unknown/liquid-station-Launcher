@@ -6,9 +6,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,32 +30,42 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDateTime
@@ -67,12 +79,22 @@ private val InkShadow = Shadow(
     blurRadius = 10f
 )
 
+// Hoisted Page 2 constants: allocated once, never per grid item during scroll.
+private val PageTwoTextColor = Color.White
+private val PageTwoMutedText = Color(0xB8FFFFFF)
+private val AppTileShape = RoundedCornerShape(16.dp)
+private val AppTileBrush = Brush.verticalGradient(
+    colors = listOf(Color(0x7A061016), Color(0x66061016))
+)
+private val AppTileBorder = BorderStroke(0.5.dp, Color(0x38FFFFFF))
+private val AppIconShape = RoundedCornerShape(11.dp)
+private val AppIconBorder = BorderStroke(0.5.dp, Color(0x2EFFFFFF))
+
 @Composable
 fun GlassPillButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    smoked: Boolean = true,
     fontSize: Int = 14
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -84,7 +106,7 @@ fun GlassPillButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .liquidGlass(cornerRadius = 24.dp, smoked = smoked, rimAlpha = 0.58f, fillAlpha = 0.14f)
+            .smokedLiquidGlass(cornerRadius = 24.dp, topAlpha = 0.30f, bottomAlpha = 0.38f)
             .clip(GlassPillShape)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 11.dp),
@@ -105,6 +127,7 @@ fun GlassPillButton(
 @Composable
 fun HomePage(
     isWallpaperActive: Boolean,
+    topInset: Dp,
     onApplyWallpaper: () -> Unit,
     onOpenQuickSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -129,17 +152,10 @@ fun HomePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp),
+                .padding(top = topInset + 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Slim glass notch placeholder, reserved for Ticket 4's media pill.
-            Box(
-                modifier = Modifier
-                    .width(126.dp)
-                    .height(30.dp)
-                    .liquidGlass(cornerRadius = 15.dp, smoked = true, rimAlpha = 0.42f, fillAlpha = 0.08f)
-            )
-            Spacer(Modifier.height(14.dp))
+            // Notch pill stays hidden until Ticket 4 supplies real media/notification state.
             Text(
                 text = now.format(timeFormatter),
                 color = Color.White,
@@ -171,7 +187,6 @@ fun HomePage(
                     GlassPillButton(
                         text = "Apply Live Wallpaper",
                         onClick = onApplyWallpaper,
-                        smoked = true,
                         fontSize = 13
                     )
                 }
@@ -180,25 +195,40 @@ fun HomePage(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AppDrawerPage(
     apps: List<AppEntry>,
     loaded: Boolean,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    topInset: Dp,
+    bottomInset: Dp,
+    isActive: Boolean,
     onLaunchApp: (AppEntry) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val filtered = remember(apps, query) {
-        val q = query.trim()
+    val filtered = remember(apps, searchQuery) {
+        val q = searchQuery.trim()
         if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
+    }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+
+    LaunchedEffect(isActive) {
+        if (!isActive) {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+        }
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = topInset + 4.dp, bottom = 4.dp)
     ) {
-        SearchPill(query = query, onQueryChange = { query = it })
+        SearchPill(query = searchQuery, onQueryChange = onSearchQueryChange)
         Spacer(Modifier.height(4.dp))
         when {
             !loaded -> Box(
@@ -220,24 +250,33 @@ fun AppDrawerPage(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = if (query.isBlank()) "No apps found" else "No matches for \"$query\"",
-                    color = Color.White.copy(alpha = 0.85f),
+                    text = if (searchQuery.isBlank()) "No apps found" else "No matches for \"$searchQuery\"",
+                    color = PageTwoTextColor,
                     fontFamily = InterFont,
                     fontWeight = FontWeight.Medium,
-                    fontSize = 14.sp,
-                    style = TextStyle(shadow = InkShadow)
+                    fontSize = 14.sp
                 )
             }
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 112.dp, start = 2.dp, end = 2.dp),
+                    .weight(1f)
+                    .clipToBounds(),
+                contentPadding = PaddingValues(
+                    top = 12.dp,
+                    bottom = bottomInset + 24.dp,
+                    start = 2.dp,
+                    end = 2.dp
+                ),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                items(filtered, key = { it.packageName + "/" + it.className }) { app ->
+                items(
+                    items = filtered,
+                    key = { it.componentKey },
+                    contentType = { "app_tile" }
+                ) { app ->
                     AppTile(app = app, onClick = { onLaunchApp(app) })
                 }
             }
@@ -251,8 +290,8 @@ private fun SearchPill(query: String, onQueryChange: (String) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(48.dp)
-            .liquidGlass(cornerRadius = 24.dp, smoked = true, rimAlpha = 0.5f, fillAlpha = 0.12f)
-            .padding(horizontal = 16.dp),
+            .smokedLiquidGlass(cornerRadius = 24.dp, topAlpha = 0.34f, bottomAlpha = 0.42f)
+            .padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Canvas(modifier = Modifier.size(17.dp)) {
@@ -262,14 +301,14 @@ private fun SearchPill(query: String, onQueryChange: (String) -> Unit) {
                 color = tint,
                 radius = r,
                 center = Offset(size.width * 0.43f, size.height * 0.43f),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.minDimension * 0.11f)
+                style = Stroke(width = size.minDimension * 0.11f)
             )
             drawLine(
                 color = tint,
                 start = Offset(size.width * 0.68f, size.height * 0.68f),
                 end = Offset(size.width * 0.92f, size.height * 0.92f),
                 strokeWidth = size.minDimension * 0.11f,
-                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                cap = StrokeCap.Round
             )
         }
         Spacer(Modifier.width(10.dp))
@@ -278,7 +317,7 @@ private fun SearchPill(query: String, onQueryChange: (String) -> Unit) {
             onValueChange = onQueryChange,
             singleLine = true,
             textStyle = TextStyle(
-                color = Color.White,
+                color = PageTwoTextColor,
                 fontFamily = InterFont,
                 fontWeight = FontWeight.Medium,
                 fontSize = 15.sp
@@ -290,7 +329,7 @@ private fun SearchPill(query: String, onQueryChange: (String) -> Unit) {
                     if (query.isEmpty()) {
                         Text(
                             text = "Search apps",
-                            color = Color.White.copy(alpha = 0.62f),
+                            color = PageTwoMutedText,
                             fontFamily = InterFont,
                             fontWeight = FontWeight.Normal,
                             fontSize = 15.sp
@@ -300,45 +339,70 @@ private fun SearchPill(query: String, onQueryChange: (String) -> Unit) {
                 }
             }
         )
+        if (query.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable { onQueryChange("") }
+                    .semantics { contentDescription = "Clear search" },
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(13.dp)) {
+                    val tint = Color.White.copy(alpha = 0.85f)
+                    val width = 1.6.dp.toPx()
+                    drawLine(
+                        color = tint,
+                        start = Offset(0f, 0f),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = width,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = tint,
+                        start = Offset(size.width, 0f),
+                        end = Offset(0f, size.height),
+                        strokeWidth = width,
+                        cap = StrokeCap.Round
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun AppTile(app: AppEntry, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.94f else 1f, label = "appPress")
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(RoundedCornerShape(18.dp))
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(vertical = 4.dp),
+            .clip(AppTileShape)
+            .clickable(onClick = onClick)
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .size(54.dp)
-                .liquidGlass(cornerRadius = 16.dp, smoked = true, rimAlpha = 0.42f, fillAlpha = 0.12f),
+                .background(AppTileBrush, AppTileShape)
+                .border(AppTileBorder, AppTileShape),
             contentAlignment = Alignment.Center
         ) {
             val icon = app.icon
             if (icon != null) {
-                val image = remember(icon) { icon.asImageBitmap() }
                 Image(
-                    bitmap = image,
-                    contentDescription = app.label,
+                    bitmap = icon,
+                    contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(42.dp)
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(AppIconShape)
+                        .border(AppIconBorder, AppIconShape)
                 )
             } else {
                 Text(
                     text = app.label.take(1).uppercase(Locale.getDefault()),
-                    color = Color.White,
+                    color = PageTwoTextColor,
                     fontFamily = InterFont,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 20.sp
@@ -348,14 +412,13 @@ private fun AppTile(app: AppEntry, onClick: () -> Unit) {
         Spacer(Modifier.height(6.dp))
         Text(
             text = app.label,
-            color = Color.White.copy(alpha = 0.95f),
+            color = PageTwoTextColor,
             fontFamily = InterFont,
             fontWeight = FontWeight.Medium,
             fontSize = 11.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
-            style = TextStyle(shadow = InkShadow),
             modifier = Modifier.fillMaxWidth()
         )
     }
