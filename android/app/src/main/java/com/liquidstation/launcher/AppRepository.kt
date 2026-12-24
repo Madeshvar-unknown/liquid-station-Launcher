@@ -20,11 +20,13 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withLock
 
 @Immutable
@@ -61,6 +63,9 @@ object AppRepository {
     private val appsLoadStarted = AtomicBoolean(false)
     private val packageCallbackRegistered = AtomicBoolean(false)
     private val catalogLock = kotlinx.coroutines.sync.Mutex()
+    private val modeLock = Any()
+    private var homeEnabled = false
+    private var refreshJob: Job? = null
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
     private val _dock = MutableStateFlow<List<DockSlot>>(emptyList())
@@ -69,8 +74,12 @@ object AppRepository {
     val appsLoaded: StateFlow<Boolean> = _appsLoaded.asStateFlow()
 
     fun ensureLoaded(context: Context) {
+        val enteringHome = synchronized(modeLock) {
+            (!homeEnabled).also { homeEnabled = true }
+        }
         registerPackageCallback(context)
         if (!appsLoadStarted.compareAndSet(false, true)) {
+            if (enteringHome) refresh(context.applicationContext)
             Log.d("LaunchTiming", "ensureLoaded: cached apps=${_apps.value.size}")
             return
         }
@@ -80,16 +89,30 @@ object AppRepository {
             override fun onLowMemory() = Unit
 
             override fun onTrimMemory(level: Int) {
-                if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-                    AppIconCache.trim(level)
+                synchronized(modeLock) {
+                    if (homeEnabled && level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+                        AppIconCache.trim(level)
+                    }
                 }
             }
         })
         refresh(appContext)
     }
 
-    private fun refresh(context: Context) {
-        repositoryScope.launch {
+    fun pauseForStudio() {
+        synchronized(modeLock) {
+            homeEnabled = false
+            refreshJob?.cancel()
+            refreshJob = null
+            _dock.value = emptyList()
+            AppIconCache.clearForStudio()
+        }
+    }
+
+    private fun refresh(context: Context) = synchronized(modeLock) {
+        if (!homeEnabled) return@synchronized
+        refreshJob?.cancel()
+        refreshJob = repositoryScope.launch {
             catalogLock.withLock {
                 Log.d("LaunchTiming", "app list load start")
                 val loadedApps = loadApps(context)
@@ -99,14 +122,22 @@ object AppRepository {
                     loadedApps.firstOrNull { it.componentName == component }
                         ?: loadedApps.firstOrNull { it.packageName == component?.packageName }
                 }
-                AppIconCache.updateCatalog(context, loadedApps, targets.filterNotNull())
-                _apps.value = loadedApps
-                _appsLoaded.value = true
-                // Publish the vector fallback immediately on first launch.
-                if (_dock.value.isEmpty()) _dock.value = slots
-                _dock.value = slots.zip(targets) { slot, target ->
+                synchronized(modeLock) {
+                    ensureActive()
+                    AppIconCache.updateCatalog(loadedApps, targets.filterNotNull())
+                    _apps.value = loadedApps
+                    _appsLoaded.value = true
+                    if (_dock.value.isEmpty()) _dock.value = slots
+                }
+                AppIconCache.pruneDisk(context)
+                val dock = slots.zip(targets) { slot, target ->
+                    ensureActive()
                     val icon = target?.let { AppIconCache.load(context, it, pin = true) }
                     DockSlot(slot.glyph, slot.label, slot.intent, icon)
+                }
+                synchronized(modeLock) {
+                    ensureActive()
+                    _dock.value = dock
                 }
                 Log.d("LaunchTiming", "app list load end count=${loadedApps.size}")
             }

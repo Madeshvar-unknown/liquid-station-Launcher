@@ -1,6 +1,7 @@
 package com.liquidstation
 
 import android.app.WallpaperManager
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
@@ -8,6 +9,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -19,7 +22,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
@@ -36,7 +39,8 @@ import java.util.concurrent.Executors
 class MainLauncherActivity : ComponentActivity() {
     private var wallpaperActive by mutableStateOf(false)
     private var isHomeLaunch by mutableStateOf(false)
-    private var drawerResetSignal by mutableIntStateOf(0)
+    private var launcherEnabled by mutableStateOf(false)
+    private var needsDndAccess by mutableStateOf(false)
     private var lastScrollOffset = 0f
     private val wallpaperExecutor = Executors.newSingleThreadExecutor()
     private val powerManager by lazy { getSystemService(PowerManager::class.java) }
@@ -67,19 +71,31 @@ class MainLauncherActivity : ComponentActivity() {
             }
         }
         isHomeLaunch = intent?.hasCategory(Intent.CATEGORY_HOME) == true
-        refreshWallpaperActiveAsync()
-        configureWallpaperSteps()
-        // Warm the process-scoped app cache once; survives recreation.
-        AppRepository.ensureLoaded(applicationContext)
+        launcherEnabled = LiquidGlassPrefs.launcherModeEnabled(this)
+        if (isHomeLaunch) prepareHome()
         setContent {
+            val home = isHomeLaunch
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = home
+                    isAppearanceLightNavigationBars = home
+                }
+            }
             LiquidLauncherTheme {
-                LauncherScreen(
+                if (home) LauncherScreen(
                     isWallpaperActive = wallpaperActive,
                     isHomeLaunch = isHomeLaunch,
-                    drawerResetSignal = drawerResetSignal,
+                    drawerResetSignal = 0,
                     onApplyWallpaper = ::applyLiveWallpaper,
                     onScrollOffset = ::forwardWallpaperOffset,
                     onExit = { finish() }
+                ) else LiquidStationStudio(
+                    launcherEnabled = launcherEnabled,
+                    needsDndAccess = needsDndAccess,
+                    onLauncherToggle = ::setLauncherMode,
+                    onApplyWallpaper = ::applyLiveWallpaper,
+                    onDndAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
+                    onResetSlots = { LiquidGlassPrefs.resetWidgetSlots(this) }
                 )
             }
         }
@@ -93,17 +109,25 @@ class MainLauncherActivity : ComponentActivity() {
             // Returning Home via gesture navigation must not reset Compose state,
             // restart the app-list load, or trigger a recomposition storm.
             Log.d("LaunchTiming", "onNewIntent HOME (zero-reload)")
-            if (!isHomeLaunch) isHomeLaunch = true
+            if (!isHomeLaunch) {
+                isHomeLaunch = true
+                prepareHome()
+            }
             return
         }
-        if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
-            if (isHomeLaunch) isHomeLaunch = false
-            drawerResetSignal++
+        if (isHomeLaunch) {
+            AppRepository.pauseForStudio()
+            stopAmbientWatch()
         }
+        isHomeLaunch = false
     }
 
     override fun onStart() {
         super.onStart()
+        if (isHomeLaunch) startAmbientWatch()
+    }
+
+    private fun startAmbientWatch() {
         if (ambientWatching) return
         ambientWatching = true
         AmbientRateSignal.updatePowerSaveMode(powerManager.isPowerSaveMode)
@@ -123,15 +147,22 @@ class MainLauncherActivity : ComponentActivity() {
         super.onResume()
         Log.d("ExitTrace", "onResume")
         Log.d("LaunchTiming", "onResume (zero app reload)")
-        refreshWallpaperActiveAsync()
-        forwardWallpaperOffset(lastScrollOffset)
+        if (isHomeLaunch) {
+            refreshWallpaperActiveAsync()
+            forwardWallpaperOffset(lastScrollOffset)
+        }
+        needsDndAccess = !getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted
     }
 
     override fun onStop() {
         super.onStop()
         // Live-wallpaper service keeps this process visible, so the system may not
         // deliver TRIM_MEMORY_UI_HIDDEN when the launcher UI leaves the foreground.
-        AppIconCache.trim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        if (isHomeLaunch) AppIconCache.trim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        stopAmbientWatch()
+    }
+
+    private fun stopAmbientWatch() {
         if (ambientWatching) {
             ambientWatching = false
             try {
@@ -144,16 +175,28 @@ class MainLauncherActivity : ComponentActivity() {
         }
     }
 
+    private fun prepareHome() {
+        AppRepository.ensureLoaded(applicationContext)
+        configureWallpaperSteps()
+        refreshWallpaperActiveAsync()
+        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) startAmbientWatch()
+    }
+
+    private fun setLauncherMode(enabled: Boolean) {
+        packageManager.setComponentEnabledSetting(
+            ComponentName(this, "$packageName.HomeLauncherAlias"),
+            if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+            PackageManager.DONT_KILL_APP
+        )
+        LiquidGlassPrefs.preferences(this).edit()
+            .putBoolean(LiquidGlassPrefs.LAUNCHER_MODE_ENABLED, enabled).apply()
+        launcherEnabled = enabled
+    }
+
     override fun onDestroy() {
         Log.d("ExitTrace", "onDestroy")
-        if (ambientWatching) {
-            ambientWatching = false
-            try {
-                unregisterReceiver(powerSaveReceiver)
-            } catch (_: IllegalArgumentException) {
-            }
-            powerManager.removeThermalStatusListener(thermalListener)
-        }
+        stopAmbientWatch()
         wallpaperExecutor.shutdownNow()
         super.onDestroy()
     }

@@ -71,6 +71,9 @@ internal object AppIconCache {
     ): ImageBitmap? {
         val key = app.iconKey
         return locks[(key.hashCode() and Int.MAX_VALUE) % locks.size].withLock {
+            synchronized(stateLock) {
+                if (key !in validKeys || (job != null && job !== drawerJob)) return@withLock null
+            }
             val image = peek(app) ?: readOrCreate(context.applicationContext, app)
             coroutineContext.ensureActive()
             synchronized(stateLock) {
@@ -84,7 +87,7 @@ internal object AppIconCache {
     }
 
     // Called off the main thread, before publishing the corresponding metadata.
-    fun updateCatalog(context: Context, apps: List<AppEntry>, dock: List<AppEntry>) {
+    fun updateCatalog(apps: List<AppEntry>, dock: List<AppEntry>) {
         val current = (apps + dock).mapTo(HashSet()) { it.iconKey }
         val dockOnly = dock.mapTo(HashSet()) { it.iconKey }
         synchronized(stateLock) {
@@ -98,9 +101,25 @@ internal object AppIconCache {
                 }
             }
         }
+    }
+
+    fun pruneDisk(context: Context) {
+        val current = synchronized(stateLock) { validKeys }
+        if (current.isEmpty()) return
         File(context.cacheDir, "icons").listFiles()?.forEach { file ->
             if (file.extension == "webp" && file.nameWithoutExtension !in current) file.delete()
         }
+    }
+
+    fun clearForStudio() {
+        val previous = synchronized(stateLock) {
+            validKeys = emptySet()
+            dockKeys = emptySet()
+            pinned.clear()
+            drawer.evictAll()
+            drawerJob.also { drawerJob = SupervisorJob() }
+        }
+        previous.cancel()
     }
 
     fun trim(level: Int) {
