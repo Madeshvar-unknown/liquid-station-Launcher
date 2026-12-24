@@ -8,7 +8,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 jni = "0.21.1"
-png = "0.18"
 
 [build-dependencies]
 gl_generator = "0.14"
@@ -20,6 +19,6 @@ codegen-units = 1
 panic = "abort"
 strip = "symbols"
 
-# The debug APK also decodes a four-megapixel PNG on surface creation.
+# Dev builds also upload the full-screen ASTC payloads.
 [profile.dev.package."*"]
 opt-level = 2

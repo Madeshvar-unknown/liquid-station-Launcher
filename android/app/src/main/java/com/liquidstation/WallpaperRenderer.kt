@@ -3,6 +3,7 @@ package com.liquidstation
 import android.content.res.AssetManager
 import android.opengl.EGL14
 import android.opengl.EGLConfig
+import android.os.Build
 import android.os.Handler
 import android.util.Log
 import android.view.Choreographer
@@ -26,6 +27,9 @@ internal class WallpaperRenderer(
     private var burstUntilNanos = 0L
     private var lastRenderedOffset = Float.NaN
     private val burstWindowNs = 600_000_000L
+    private var lastCallbackNanos = 0L
+    private val vsyncDeltasNs = ArrayDeque<Long>(8)
+    private var lastFrameRateVote = 0
     private var egl: EglWindow? = null
     private val retry = Runnable { start() }
     var offset = 0.5f
@@ -71,7 +75,7 @@ internal class WallpaperRenderer(
                 created.initialized = true
             } else if (!session.hasWindow) {
                 // Re-attach the preserved EGL context/textures to the new Surface
-                // without re-reading or re-decoding station_bg.png.
+                // without re-reading or re-uploading station_bg.astc.
                 session.attachWindow(window)
                 NativeBridge.nativeResize(width, height)
             }
@@ -84,28 +88,73 @@ internal class WallpaperRenderer(
     override fun doFrame(frameTimeNanos: Long) {
         if (!active || egl == null || surface?.isValid != true) return
         ambientRate = AmbientRateSignal.powerState.value.ambientRate
-        // FPS governor: idle renders at ambientRate.idleFps (15 reduced / 20
-        // normal); a touch or scroll-offset change bursts at full vsync for
-        // ~600 ms. Inactive/paused never reaches here (0 FPS, no repost). The
-        // callback is always reposted while active so bursts resume instantly.
+
+        // Track the real vsync period (median of the last 8 sane deltas) so the
+        // integer skip divider lands exactly on 15/20 FPS at 60/90/120 Hz.
+        if (lastCallbackNanos != 0L) {
+            val delta = frameTimeNanos - lastCallbackNanos
+            if (delta in 2_000_000L..100_000_000L) {
+                vsyncDeltasNs.addLast(delta)
+                while (vsyncDeltasNs.size > 8) vsyncDeltasNs.removeFirst()
+            }
+        }
+        lastCallbackNanos = frameTimeNanos
+        val vsyncNs = medianVsyncNs()
+
         val bursting = frameTimeNanos <= burstUntilNanos || offset != lastRenderedOffset
-        val minIntervalNs = if (bursting) 0L else 1_000_000_000L / ambientRate.idleFps
-        if (minIntervalNs > 0L && lastRenderFrameNanos != 0L &&
-            frameTimeNanos - lastRenderFrameNanos < minIntervalNs
+        val targetFps = if (bursting) (1_000_000_000.0 / vsyncNs).toInt().coerceIn(60, 120)
+            else ambientRate.idleFps
+        voteFrameRate(targetFps)
+
+        val divider = if (bursting) 1
+            else ((1_000_000_000.0 / targetFps) / vsyncNs).toInt().coerceAtLeast(1)
+        val intervalNs = divider * vsyncNs
+        if (lastRenderFrameNanos != 0L &&
+            frameTimeNanos - lastRenderFrameNanos < intervalNs - vsyncNs / 2
         ) {
             choreographer.postFrameCallback(this)
             return
         }
         val dt = if (lastRenderFrameNanos == 0L) 0f
-            else (frameTimeNanos - lastRenderFrameNanos) * 1e-9f
+            else ((frameTimeNanos - lastRenderFrameNanos) * 1e-9f).coerceIn(0f, 0.1f)
         lastRenderFrameNanos = frameTimeNanos
         lastRenderedOffset = offset
         try {
-            NativeBridge.nativeRender(dt, offset, 0f)
+            // Third float slot carries the reduced-ambient (15 FPS) flag for Rust.
+            val reduced = if (ambientRate == AmbientRate.REDUCED) 1f else 0f
+            NativeBridge.nativeRender(dt, offset, reduced)
             retries = 0
             choreographer.postFrameCallback(this)
         } catch (error: RuntimeException) {
             recover(error)
+        }
+    }
+
+    private fun medianVsyncNs(): Long {
+        if (vsyncDeltasNs.isEmpty()) return 8_333_333L // 120 Hz default until sampled
+        val sorted = vsyncDeltasNs.sorted()
+        val mid = sorted.size / 2
+        return if (sorted.size % 2 == 1) sorted[mid]
+            else (sorted[mid - 1] + sorted[mid]) / 2
+    }
+
+    private fun voteFrameRate(targetFps: Int) {
+        if (targetFps == lastFrameRateVote) return
+        lastFrameRateVote = targetFps
+        val window = surface ?: return
+        runCatching {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> window.setFrameRate(
+                    targetFps.toFloat(),
+                    Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                    Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+                )
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> window.setFrameRate(
+                    targetFps.toFloat(),
+                    Surface.FRAME_RATE_COMPATIBILITY_DEFAULT,
+                )
+                else -> Unit
+            }
         }
     }
 
@@ -121,6 +170,8 @@ internal class WallpaperRenderer(
         handler.removeCallbacks(retry)
         choreographer.removeFrameCallback(this)
         lastRenderFrameNanos = 0L
+        lastCallbackNanos = 0L
+        vsyncDeltasNs.clear()
         retries = 0
     }
 
@@ -171,6 +222,20 @@ private class EglWindow {
         )
         checkEgl(context != EGL14.EGL_NO_CONTEXT)
         attachWindow(surface)
+        // EGL_KHR_partial_update probe: animated damage (sky clouds, water
+        // strip, branch sway, falling petals) spans the whole frame, so the
+        // tracked damage union is the full surface. Cleanly bypass damage
+        // regions and always draw full frames (zero smear/tile trails).
+        val extensions = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS) ?: ""
+        val partialSupported = "EGL_KHR_partial_update" in extensions ||
+            "EGL_EXT_buffer_age" in extensions
+        val age = IntArray(1)
+        val ageKnown = EGL14.eglQuerySurface(display, window, 0x313D, age, 0) // EGL_BUFFER_AGE_KHR
+        Log.i(
+            "StationGL",
+            "EGL_KHR_partial_update supported=$partialSupported " +
+                "bufferAge=${if (ageKnown) age[0] else "n/a"}; bypassed (full-frame damage)"
+        )
     }
 
     fun attachWindow(surface: Surface) {

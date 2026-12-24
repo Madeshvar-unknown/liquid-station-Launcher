@@ -46,11 +46,6 @@ android {
             )
         }
     }
-
-    androidResources {
-        // Package only the station_bg.png copy of the original artwork.
-        ignoreAssetsPattern = "1797994306621.png"
-    }
 }
 
 dependencies {

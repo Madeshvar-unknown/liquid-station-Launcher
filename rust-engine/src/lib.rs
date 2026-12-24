@@ -65,12 +65,13 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeInit(
 ) {
     let guarded = catch_unwind(AssertUnwindSafe(|| {
         let result = unsafe {
-            asset::load(env.get_raw(), asset_manager.as_raw()).and_then(|image| {
-                let fmt = if image.rgba { "RGBA" } else { "RGB" };
-                let (w, h) = (image.width, image.height);
-                let renderer = Renderer::new(image, width, height)?;
+            asset::load(env.get_raw(), asset_manager.as_raw()).and_then(|assets| {
+                let (w, h) = (assets.station.width, assets.station.height);
+                let (bx, by) = (assets.station.block_x, assets.station.block_y);
+                let payload = assets.station.payload.len();
+                let renderer = Renderer::new(assets, width, height)?;
                 android_log::info(&format!(
-                    "Loaded and bound station_bg.png ({w}x{h} {fmt}) for viewport {width}x{height}"
+                    "Bound station_bg.astc ASTC {bx}x{by} ({w}x{h}, {payload} B) + 256x256 LUTs for viewport {width}x{height}"
                 ));
                 Ok(renderer)
             })
@@ -117,10 +118,12 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeRender(
     scroll_offset: jfloat,
     _drawer_progress: jfloat,
 ) {
+    // The third JNI float slot carries the reduced-ambient flag (1 = 15 FPS tier).
+    let reduced = _drawer_progress != 0.0;
     let guarded = catch_unwind(AssertUnwindSafe(|| {
         ENGINE.with(|slot| {
             if let Some(engine) = slot.borrow_mut().as_mut() {
-                if let Err(message) = unsafe { engine.render(delta_time_sec, scroll_offset) } {
+                if let Err(message) = unsafe { engine.render(delta_time_sec, scroll_offset, reduced) } {
                     android_log::error(&format!("nativeRender failed: {message}"));
                     let _ = env.throw_new("java/lang/IllegalStateException", message);
                 }
