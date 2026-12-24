@@ -3,7 +3,7 @@ mod governor;
 mod renderer;
 
 use jni::{
-    objects::{JClass, JObject},
+    objects::{JClass, JFloatArray, JObject},
     sys::{jfloat, jint},
     JNIEnv,
 };
@@ -154,6 +154,45 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeOnTouch(
     .is_err()
     {
         android_log::error("nativeOnTouch panicked");
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeSetGlass(
+    env: JNIEnv,
+    _class: JClass,
+    data: JFloatArray,
+) {
+    if catch_unwind(AssertUnwindSafe(|| {
+        let mut zones = [0.0; 20];
+        if env.get_float_array_region(&data, 0, &mut zones).is_err() {
+            return;
+        }
+        ENGINE.with(|slot| {
+            if let Some(engine) = slot.borrow().as_ref() {
+                unsafe { engine.set_glass(&zones) }
+            }
+        });
+    })).is_err() {
+        android_log::error("nativeSetGlass panicked");
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeRipple(
+    _env: JNIEnv,
+    _class: JClass,
+    x: jfloat,
+    y: jfloat,
+) {
+    if catch_unwind(AssertUnwindSafe(|| {
+        ENGINE.with(|slot| {
+            if let Some(engine) = slot.borrow_mut().as_mut() {
+                unsafe { engine.ripple(x, y) }
+            }
+        });
+    })).is_err() {
+        android_log::error("nativeRipple panicked");
     }
 }
 

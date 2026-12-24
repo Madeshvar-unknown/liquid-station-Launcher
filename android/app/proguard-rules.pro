@@ -13,9 +13,7 @@
 
 # Launcher activity is declared in AndroidManifest (framework-instantiated)
 -keep class com.liquidstation.MainLauncherActivity { *; }
--keep class com.liquidstation.widget.LiquidClockWidgetProvider { *; }
--keep class com.liquidstation.widget.LiquidDotMatrixWidgetProvider { *; }
--keep class com.liquidstation.widget.LiquidSoundWidgetProvider { *; }
+-keep class com.liquidstation.widget.*Widget extends android.appwidget.AppWidgetProvider { *; }
 -keep class com.liquidstation.LiquidGlassPrefs { *; }
 -keep class com.liquidstation.LiquidRippleBus { *; }
 

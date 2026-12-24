@@ -26,9 +26,14 @@ internal class WallpaperRenderer(
     private var retries = 0
     private var burstUntilNanos = 0L
     private var lastRenderedOffset = Float.NaN
-    private val burstWindowNs = 600_000_000L
+    private val burstWindowNs = 800_000_000L
+    private var glass: FloatArray? = null
+    private var glassDirty = false
     private var lastCallbackNanos = 0L
-    private val vsyncDeltasNs = ArrayDeque<Long>(8)
+    private val vsyncDeltasNs = LongArray(8)
+    private val sortedDeltas = LongArray(8)
+    private var sampleCount = 0
+    private var sampleIndex = 0
     private var lastFrameRateVote = 0
     private var egl: EglWindow? = null
     private val retry = Runnable { start() }
@@ -56,10 +61,29 @@ internal class WallpaperRenderer(
     }
 
     fun touch(x: Float, y: Float, action: Int) {
-        if (active && egl != null) {
+        if (active && egl?.hasWindow == true) {
             burstUntilNanos = System.nanoTime() + burstWindowNs
             NativeBridge.nativeOnTouch(x, y, action)
+            if (action == android.view.MotionEvent.ACTION_DOWN) ripple(x / width, y / height)
         }
+    }
+
+    fun ripple(x: Float, y: Float) {
+        if (!active || egl?.hasWindow != true || !x.isFinite() || !y.isFinite()) return
+        burstUntilNanos = System.nanoTime() + burstWindowNs
+        NativeBridge.nativeRipple(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f))
+    }
+
+    fun updateGlass(data: FloatArray) {
+        glass = data
+        glassDirty = true
+        if (active && egl?.hasWindow == true) uploadGlass()
+    }
+
+    private fun uploadGlass() {
+        if (!glassDirty) return
+        NativeBridge.nativeSetGlass(glass ?: return)
+        glassDirty = false
     }
 
     private fun start() {
@@ -73,12 +97,14 @@ internal class WallpaperRenderer(
                 created.open(window)
                 NativeBridge.nativeInit(assets, width, height)
                 created.initialized = true
+                glassDirty = true
             } else if (!session.hasWindow) {
                 // Re-attach the preserved EGL context/textures to the new Surface
                 // without re-reading or re-uploading station_bg.astc.
                 session.attachWindow(window)
                 NativeBridge.nativeResize(width, height)
             }
+            uploadGlass()
             choreographer.postFrameCallback(this)
         } catch (error: RuntimeException) {
             recover(error)
@@ -94,8 +120,9 @@ internal class WallpaperRenderer(
         if (lastCallbackNanos != 0L) {
             val delta = frameTimeNanos - lastCallbackNanos
             if (delta in 2_000_000L..100_000_000L) {
-                vsyncDeltasNs.addLast(delta)
-                while (vsyncDeltasNs.size > 8) vsyncDeltasNs.removeFirst()
+                vsyncDeltasNs[sampleIndex] = delta
+                sampleIndex = (sampleIndex + 1) % vsyncDeltasNs.size
+                sampleCount = minOf(sampleCount + 1, vsyncDeltasNs.size)
             }
         }
         lastCallbackNanos = frameTimeNanos
@@ -131,11 +158,12 @@ internal class WallpaperRenderer(
     }
 
     private fun medianVsyncNs(): Long {
-        if (vsyncDeltasNs.isEmpty()) return 8_333_333L // 120 Hz default until sampled
-        val sorted = vsyncDeltasNs.sorted()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid]
-            else (sorted[mid - 1] + sorted[mid]) / 2
+        if (sampleCount == 0) return 8_333_333L
+        vsyncDeltasNs.copyInto(sortedDeltas, endIndex = sampleCount)
+        sortedDeltas.sort(0, sampleCount)
+        val mid = sampleCount / 2
+        return if (sampleCount % 2 == 1) sortedDeltas[mid]
+            else (sortedDeltas[mid - 1] + sortedDeltas[mid]) / 2
     }
 
     private fun voteFrameRate(targetFps: Int) {
@@ -171,7 +199,8 @@ internal class WallpaperRenderer(
         choreographer.removeFrameCallback(this)
         lastRenderFrameNanos = 0L
         lastCallbackNanos = 0L
-        vsyncDeltasNs.clear()
+        sampleCount = 0
+        sampleIndex = 0
         retries = 0
     }
 

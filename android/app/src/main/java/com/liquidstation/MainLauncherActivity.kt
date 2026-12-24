@@ -70,8 +70,8 @@ class MainLauncherActivity : ComponentActivity() {
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
-        isHomeLaunch = intent?.hasCategory(Intent.CATEGORY_HOME) == true
         launcherEnabled = LiquidGlassPrefs.launcherModeEnabled(this)
+        isHomeLaunch = launcherEnabled && intent?.hasCategory(Intent.CATEGORY_HOME) == true
         if (isHomeLaunch) prepareHome()
         setContent {
             val home = isHomeLaunch
@@ -94,8 +94,7 @@ class MainLauncherActivity : ComponentActivity() {
                     needsDndAccess = needsDndAccess,
                     onLauncherToggle = ::setLauncherMode,
                     onApplyWallpaper = ::applyLiveWallpaper,
-                    onDndAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) },
-                    onResetSlots = { LiquidGlassPrefs.resetWidgetSlots(this) }
+                    onDndAccess = { startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
                 )
             }
         }
@@ -105,7 +104,7 @@ class MainLauncherActivity : ComponentActivity() {
         super.onNewIntent(intent)
         Log.d("ExitTrace", "onNewIntent")
         setIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+        if (launcherEnabled && intent.hasCategory(Intent.CATEGORY_HOME)) {
             // Returning Home via gesture navigation must not reset Compose state,
             // restart the app-list load, or trigger a recomposition storm.
             Log.d("LaunchTiming", "onNewIntent HOME (zero-reload)")

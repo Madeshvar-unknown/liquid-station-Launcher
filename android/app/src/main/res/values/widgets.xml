@@ -1,0 +1,39 @@
+<resources>
+    <string name="name_hero">Hero Clock</string>
+    <string name="desc_hero">Time, date, battery and next alarm</string>
+    <string name="name_stack">Stacked Clock</string>
+    <string name="desc_stack">Vertical hours and minutes</string>
+    <string name="name_analog">Sakura Dial</string>
+    <string name="desc_analog">Analog clock with hour and minute hands</string>
+    <string name="name_calendar">Calendar Dots</string>
+    <string name="desc_calendar">Tap to switch between month and year</string>
+    <string name="name_world">World Clocks</string>
+    <string name="desc_world">Local time and three cities</string>
+    <string name="name_battery">Battery + Alarm</string>
+    <string name="desc_battery">Charge level and next alarm</string>
+    <string name="name_controls">Control Capsule</string>
+    <string name="desc_controls">Torch, sound, DND and media toggles</string>
+    <string name="name_sun">Sun Times</string>
+    <string name="desc_sun">Offline next sunrise and sunset</string>
+    <color name="ink">#F8FCFF</color>
+    <color name="muted">#D4ECFF</color>
+    <color name="aqua">#8CE6FF</color>
+    <color name="coral">#FF8FA3</color>
+    <color name="amber">#FFD27D</color>
+    <color name="hairline">#2BFFFFFF</color>
+    <style name="WidgetInk">
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:shadowColor">#8C000000</item>
+        <item name="android:shadowDy">2</item>
+        <item name="android:shadowRadius">8</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">7sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+    </style>
+</resources>

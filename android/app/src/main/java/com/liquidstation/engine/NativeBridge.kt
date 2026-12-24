@@ -20,5 +20,11 @@ object NativeBridge {
     external fun nativeOnTouch(x: Float, y: Float, action: Int)
 
     @JvmStatic
+    external fun nativeSetGlass(data: FloatArray)
+
+    @JvmStatic
+    external fun nativeRipple(normX: Float, normY: Float)
+
+    @JvmStatic
     external fun nativeDestroy()
 }

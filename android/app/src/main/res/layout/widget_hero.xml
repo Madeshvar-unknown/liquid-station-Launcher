@@ -1,0 +1,141 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:id="@+id/widget_root"
+    android:background="@drawable/bg_fluted_card"
+    android:clipToOutline="true">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:src="@drawable/bg_flute_repeat"
+        android:scaleType="fitXY"
+        android:alpha="0.55"
+        android:layout_margin="1dp" />
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_glass_sheen" />
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="1.5dp"
+        android:scaleType="fitXY"
+        android:src="@drawable/glint"
+        android:layout_marginHorizontal="22dp"
+        android:layout_marginTop="1dp" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="10dp">
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1.55"
+            android:gravity="start|center_vertical"
+            android:orientation="vertical"
+            android:paddingEnd="10dp">
+            <TextClock
+                android:layout_width="match_parent"
+                android:layout_height="16dp"
+                style="@style/WidgetInk"
+                android:textSize="11sp"
+                android:autoSizeMaxTextSize="11sp"
+                android:format12Hour="EEE, d MMM"
+                android:format24Hour="EEE, d MMM"
+                android:gravity="start|center_vertical"
+                android:textAllCaps="true"
+                android:letterSpacing="0.16"
+                android:textColor="#E2F4FF" />
+            <TextClock
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                style="@style/WidgetInk"
+                android:textSize="60sp"
+                android:autoSizeMaxTextSize="60sp"
+                android:format12Hour="h:mm"
+                android:format24Hour="HH:mm"
+                android:gravity="start|center_vertical"
+                android:fontFamily="sans-serif"
+                android:textColor="#FAFCFF"
+                android:shadowColor="#8C000000"
+                android:shadowDy="2"
+                android:shadowRadius="8"
+                android:letterSpacing="-0.03" />
+        </LinearLayout>
+        <ImageView
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:layout_marginVertical="10dp"
+            android:background="#2EFFFFFF" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0.95"
+            android:gravity="center_vertical|end"
+            android:orientation="vertical"
+            android:paddingStart="12dp">
+            <TextClock
+                android:layout_width="wrap_content"
+                android:layout_height="16dp"
+                style="@style/WidgetInk"
+                android:textSize="11sp"
+                android:autoSizeMaxTextSize="11sp"
+                android:format12Hour="a"
+                android:format24Hour="'24H'"
+                android:textAllCaps="true"
+                android:letterSpacing="0.16"
+                android:textColor="#D6EEFF"
+                android:layout_marginBottom="6dp" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:gravity="center"
+                android:background="@drawable/bg_fluted_chip"
+                android:paddingHorizontal="8dp"
+                android:layout_marginBottom="6dp"
+                android:id="@+id/charge_pill">
+                <ImageView
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:src="@drawable/widget_dot_aqua"
+                    android:id="@+id/charge_dot"
+                    android:layout_marginEnd="5dp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/charge"
+                    style="@style/WidgetInk"
+                    android:textSize="11sp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:textColor="#FAFCFF"
+                    android:text="90%" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:gravity="center"
+                android:background="@drawable/bg_fluted_chip"
+                android:paddingHorizontal="8dp"
+                android:id="@+id/alarm_pill">
+                <ImageView
+                    android:layout_width="5dp"
+                    android:layout_height="5dp"
+                    android:src="@drawable/widget_dot_rose"
+                    android:id="@+id/alarm_dot"
+                    android:layout_marginEnd="5dp" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/alarm"
+                    style="@style/WidgetInk"
+                    android:textSize="11sp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:textColor="#FAFCFF"
+                    android:text="Fri 06:30" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

@@ -1,0 +1,32 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:id="@+id/widget_root"
+    android:background="@drawable/bg_fluted_circle"
+    android:clipToOutline="true">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:src="@drawable/bg_flute_repeat"
+        android:scaleType="fitXY"
+        android:alpha="0.55"
+        android:layout_margin="1dp" />
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_glass_sheen_circle" />
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="1.5dp"
+        android:scaleType="fitXY"
+        android:src="@drawable/glint"
+        android:layout_marginHorizontal="22dp"
+        android:layout_marginTop="1dp" />
+    <AnalogClock
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:dial="@drawable/dial"
+        android:hand_hour="@drawable/hour"
+        android:hand_minute="@drawable/minute"
+        android:layout_gravity="center" />
+</FrameLayout>

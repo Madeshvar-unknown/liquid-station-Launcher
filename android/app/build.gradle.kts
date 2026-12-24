@@ -22,6 +22,9 @@ android {
         compose = true
     }
 
+    // Cargo already strips the release library. Preserve its exact bytes in the APK.
+    packaging.jniLibs.keepDebugSymbols += "**/libliquid_station_engine.so"
+
     buildTypes {
         getByName("debug") {
             isMinifyEnabled = false

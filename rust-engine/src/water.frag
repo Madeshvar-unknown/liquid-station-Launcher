@@ -1,11 +1,5 @@
-#version 300 es
-precision highp float;
-in vec2 uv;
-uniform sampler2D station;
 uniform sampler2D water_normal;
 uniform sampler2D caustics;
-uniform highp float time;
-out vec4 color;
 
 float shorelineY(float x) {
     // Source-art UVs. Follow the island, platform, then the underside of the train.
@@ -14,12 +8,12 @@ float shorelineY(float x) {
     return mix(y, 0.542, smoothstep(0.90, 0.95, x));
 }
 
-void main() {
+mediump vec3 waterColor(vec2 uv) {
     float shoreDistance = uv.y - shorelineY(uv.x);
     // Wide feathered shoreline: displacement and shimmer reach zero at the
     // island, platform, and train hull while alpha eases in over open water.
     float water = smoothstep(0.006, 0.090, shoreDistance);
-    if (water == 0.0) discard;
+    if (water == 0.0) return texture(station, uv).rgb;
 
     float depth = clamp((uv.y - 0.54) / 0.46, 0.0, 1.0);
     // Perspective tiling: finer near the horizon/train (4.0x), broader in the
@@ -84,5 +78,7 @@ void main() {
             * (1.0 - exp(-(lum - KNEE) / (CEIL - KNEE)));
         lit *= rolled / max(lum, 0.0001);
     }
-    color = vec4(clamp(lit, 0.0, 1.0), water);
+    lit = clamp(lit, 0.0, 1.0);
+    if (water < 1.0) lit = mix(texture(station, uv).rgb, lit, water);
+    return lit;
 }
