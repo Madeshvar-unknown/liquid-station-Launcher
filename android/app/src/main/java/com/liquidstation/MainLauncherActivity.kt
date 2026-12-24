@@ -139,10 +139,6 @@ class MainLauncherActivity : ComponentActivity() {
         }
     }
 
-    // No onTrimMemory/onLowMemory trimming: the process-scoped app list/icons
-    // stay warm across backgrounding (no disk cache until Ticket 5.3), and
-    // there are no transient notch bitmaps left to evict.
-
     override fun onDestroy() {
         Log.d("ExitTrace", "onDestroy")
         if (ambientWatching) {

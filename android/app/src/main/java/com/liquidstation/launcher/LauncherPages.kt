@@ -12,7 +12,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,15 +41,17 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -65,8 +66,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -80,13 +79,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val InkShadow = Shadow(
     color = Color(0x66051218),
@@ -267,27 +263,27 @@ fun AppDrawerPage(
     topPadding: Dp,
     bottomInset: Dp,
     isActive: Boolean,
-    dimmed: Boolean,
-    onListScrolled: () -> Unit,
+    prefetchIcons: Boolean,
     onLaunchApp: (AppEntry) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val filtered = remember(apps, searchQuery) {
-        val q = searchQuery.trim()
-        if (q.isEmpty()) apps else apps.filter { it.label.contains(q, ignoreCase = true) }
+        val query = searchQuery.trim().lowercase(Locale.ROOT)
+        if (query.isEmpty()) apps else apps.filter { query in it.searchLabel }
     }
+    val context = LocalContext.current.applicationContext
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val visible = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val gridState = rememberLazyGridState()
-    val latestOnListScrolled by rememberUpdatedState(onListScrolled)
-    val contentAlpha = animateFloatAsState(
-        targetValue = if (dimmed) 0.35f else 1f,
-        animationSpec = androidx.compose.animation.core.spring(
-            dampingRatio = 0.86f,
-            stiffness = 460f
-        ),
-        label = "drawerDim"
-    )
+
+    LaunchedEffect(prefetchIcons, visible, filtered) {
+        if (prefetchIcons && visible) {
+            val first = gridState.firstVisibleItemIndex
+            for (app in filtered.drop(first).take(16)) AppIconCache.load(context, app)
+        }
+    }
 
     LaunchedEffect(isActive) {
         if (!isActive) {
@@ -296,16 +292,9 @@ fun AppDrawerPage(
         }
     }
 
-    LaunchedEffect(gridState) {
-        snapshotFlow { gridState.isScrollInProgress }
-            .distinctUntilChanged()
-            .collect { scrolling -> if (scrolling) latestOnListScrolled() }
-    }
-
     Column(
         modifier = modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = contentAlpha.value }
             .padding(horizontal = 16.dp)
             .padding(top = topPadding, bottom = 4.dp)
     ) {
@@ -356,10 +345,10 @@ fun AppDrawerPage(
             ) {
                 items(
                     items = filtered,
-                    key = { it.componentKey },
-                    contentType = { "app_tile" }
+                    key = { it.componentName },
+                    contentType = { "app_icon" }
                 ) { app ->
-                    AppTile(app = app, onClick = { onLaunchApp(app) })
+                    AppTile(app = app, loadIcon = visible, onLaunchApp = onLaunchApp)
                 }
             }
         }
@@ -453,12 +442,14 @@ private fun SearchPill(query: String, onQueryChange: (String) -> Unit) {
     }
 }
 
+private val AppTileModifier = Modifier.fillMaxWidth().clip(AppTileShape)
+private val AppImageModifier = Modifier.size(42.dp).clip(AppIconShape).border(AppIconBorder, AppIconShape)
+
 @Composable
-private fun AppTile(app: AppEntry, onClick: () -> Unit) {
+private fun AppTile(app: AppEntry, loadIcon: Boolean, onLaunchApp: (AppEntry) -> Unit) {
+    val onClick = remember(app, onLaunchApp) { { onLaunchApp(app) } }
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(AppTileShape)
+        modifier = AppTileModifier
             .clickable(onClick = onClick)
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -470,26 +461,7 @@ private fun AppTile(app: AppEntry, onClick: () -> Unit) {
                 .border(AppTileBorder, AppTileShape),
             contentAlignment = Alignment.Center
         ) {
-            val icon = app.icon
-            if (icon != null) {
-                Image(
-                    bitmap = icon,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(AppIconShape)
-                        .border(AppIconBorder, AppIconShape)
-                )
-            } else {
-                Text(
-                    text = app.label.take(1).uppercase(Locale.getDefault()),
-                    color = PageTwoTextColor,
-                    fontFamily = InterFont,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp
-                )
-            }
+            if (loadIcon) DrawerIcon(app)
         }
         Spacer(Modifier.height(6.dp))
         Text(
@@ -503,5 +475,17 @@ private fun AppTile(app: AppEntry, onClick: () -> Unit) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+private fun DrawerIcon(app: AppEntry) {
+    val context = LocalContext.current.applicationContext
+    var icon by remember(app) { mutableStateOf(AppIconCache.peek(app)) }
+    LaunchedEffect(app, context) {
+        if (icon == null) icon = AppIconCache.load(context, app)
+    }
+    icon?.let { image ->
+        HardwareIcon(image, AppImageModifier)
     }
 }

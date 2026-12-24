@@ -64,6 +64,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -106,6 +111,9 @@ fun LauncherScreen(
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val pagerState = rememberPagerState(pageCount = { PAGE_COUNT })
+    val prefetchDrawer by remember(pagerState) {
+        derivedStateOf { pagerState.targetPage == 1 }
+    }
     var quickSettingsOpen by remember { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     // Process-scoped app/dock cache (AppRepository): survives activity
@@ -119,9 +127,13 @@ fun LauncherScreen(
         focusManager.clearFocus(force = true)
         keyboard?.hide()
     }
-
-    LaunchedEffect(Unit) {
-        AppRepository.ensureLoaded(context)
+    val launchApp: (AppEntry) -> Unit = remember(context, focusManager, keyboard) {
+        { app ->
+            resetDrawerSearch()
+            if (!AppRepository.launchApp(context, app)) {
+                Toast.makeText(context, "Unable to open ${app.label}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     // Forward only meaningful horizontal page-offset changes to the wallpaper service.
@@ -210,14 +222,8 @@ fun LauncherScreen(
                         topPadding = drawerTopPadding,
                         bottomInset = bottomNavPadding,
                         isActive = pagerState.settledPage == 1 && !quickSettingsOpen,
-                        dimmed = false,
-                        onListScrolled = {},
-                        onLaunchApp = { app ->
-                            resetDrawerSearch()
-                            if (!AppRepository.launchApp(context, app)) {
-                                Toast.makeText(context, "Unable to open ${app.label}", Toast.LENGTH_SHORT).show()
-                            }
-                        },
+                        prefetchIcons = prefetchDrawer,
+                        onLaunchApp = launchApp,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -337,12 +343,28 @@ private fun DockButton(slot: DockSlot, enabled: Boolean, onClick: () -> Unit) {
             },
         contentAlignment = Alignment.Center
     ) {
-        DockGlyphIcon(
-            glyph = slot.glyph,
-            modifier = Modifier.size(24.dp),
-            tint = Color.White.copy(alpha = 0.95f)
-        )
+        val icon = slot.icon
+        if (icon != null) {
+            HardwareIcon(icon, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
+        } else {
+            DockGlyphIcon(
+                glyph = slot.glyph,
+                modifier = Modifier.size(24.dp),
+                tint = Color.White.copy(alpha = 0.95f)
+            )
+        }
     }
+}
+
+@Composable
+internal fun HardwareIcon(image: ImageBitmap, modifier: Modifier) {
+    Image(
+        bitmap = image,
+        contentDescription = null,
+        modifier = modifier.drawWithContent {
+            if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) drawContent()
+        }
+    )
 }
 
 @Composable

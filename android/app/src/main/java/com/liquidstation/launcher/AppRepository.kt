@@ -1,6 +1,8 @@
 package com.liquidstation.launcher
 
 import android.app.WallpaperManager
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -12,13 +14,10 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.core.graphics.drawable.toBitmap
 import com.liquidstation.StationWallpaperService
 import java.text.Collator
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,34 +25,42 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 @Immutable
 data class AppEntry(
     val label: String,
     val packageName: String,
     val className: String,
-    val componentKey: String,
-    val icon: ImageBitmap?
-)
+    val versionCode: Long,
+    val searchLabel: String = label.lowercase(Locale.ROOT)
+) {
+    val componentName = ComponentName(packageName, className)
+    internal val iconKey = "${packageName}@${className}_$versionCode"
+}
 
 enum class DockGlyph { PHONE, MESSAGES, BROWSER, CAMERA, APPS }
 
-data class DockSlot(
+@Immutable
+class DockSlot(
     val glyph: DockGlyph,
     val label: String,
-    val intent: Intent?
-)
+    intent: Intent?,
+    val icon: ImageBitmap? = null
+) {
+    private val launchIntent = intent?.let(::Intent)
+    val intent: Intent? get() = launchIntent?.let(::Intent)
+}
 
 object AppRepository {
     private const val TAG = "AppRepository"
 
-    // Process-scoped cache: the app list/icons load ONCE per process and stay
-    // warm across activity recreation, onNewIntent and onResume. Refresh only
-    // happens on real package install/remove/change events (below).
+    // App metadata stays warm across recreation and resume. Package events
+    // refresh the catalog independently of drawer icon decoding.
     private val repositoryScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val appsLoadStarted = AtomicBoolean(false)
     private val packageCallbackRegistered = AtomicBoolean(false)
-    private var packageCallback: BroadcastReceiver? = null
+    private val catalogLock = kotlinx.coroutines.sync.Mutex()
     private val _apps = MutableStateFlow<List<AppEntry>>(emptyList())
     val apps: StateFlow<List<AppEntry>> = _apps.asStateFlow()
     private val _dock = MutableStateFlow<List<DockSlot>>(emptyList())
@@ -67,40 +74,56 @@ object AppRepository {
             Log.d("LaunchTiming", "ensureLoaded: cached apps=${_apps.value.size}")
             return
         }
-        Log.d("LaunchTiming", "app list load start")
         val appContext = context.applicationContext
-        repositoryScope.launch {
-            val loadedApps = loadApps(appContext)
-            val loadedDock = resolveDock(appContext)
-            _apps.value = loadedApps
-            _dock.value = loadedDock
-            _appsLoaded.value = true
-            Log.d("LaunchTiming", "app list load end count=${loadedApps.size}")
-        }
+        appContext.registerComponentCallbacks(object : ComponentCallbacks2 {
+            override fun onConfigurationChanged(newConfig: Configuration) = Unit
+            override fun onLowMemory() = Unit
+
+            override fun onTrimMemory(level: Int) {
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+                    AppIconCache.trim(level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+                }
+            }
+        })
+        refresh(appContext)
     }
 
-    fun refresh(context: Context) {
-        Log.d("LaunchTiming", "app list refresh (package changed)")
-        val appContext = context.applicationContext
+    private fun refresh(context: Context) {
         repositoryScope.launch {
-            _apps.value = loadApps(appContext)
-            _dock.value = resolveDock(appContext)
-            _appsLoaded.value = true
-            Log.d("LaunchTiming", "app list refresh end count=${_apps.value.size}")
+            catalogLock.withLock {
+                Log.d("LaunchTiming", "app list load start")
+                val loadedApps = loadApps(context)
+                val slots = resolveDock(context)
+                val targets = slots.map { slot ->
+                    val component = slot.intent?.component
+                    loadedApps.firstOrNull { it.componentName == component }
+                        ?: loadedApps.firstOrNull { it.packageName == component?.packageName }
+                }
+                AppIconCache.updateCatalog(context, loadedApps, targets.filterNotNull())
+                _apps.value = loadedApps
+                _appsLoaded.value = true
+                // Publish the vector fallback immediately on first launch.
+                if (_dock.value.isEmpty()) _dock.value = slots
+                _dock.value = slots.zip(targets) { slot, target ->
+                    val icon = target?.let { AppIconCache.load(context, it, pin = true) }
+                    DockSlot(slot.glyph, slot.label, slot.intent, icon)
+                }
+                Log.d("LaunchTiming", "app list load end count=${loadedApps.size}")
+            }
         }
     }
 
     private fun registerPackageCallback(context: Context) {
         if (!packageCallbackRegistered.compareAndSet(false, true)) return
+        val appContext = context.applicationContext
         try {
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(receivedContext: Context?, intent: Intent?) {
                     if (intent?.data?.scheme != "package") return
                     Log.d("LaunchTiming", "package event ${intent.action}")
-                    refresh(context)
+                    refresh(appContext)
                 }
             }
-            packageCallback = receiver
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_PACKAGE_ADDED)
                 addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -127,7 +150,6 @@ object AppRepository {
         } catch (_: Exception) {
             emptyList()
         }
-        val iconPx = (64f * context.resources.displayMetrics.density).roundToInt().coerceIn(64, 144)
         val collator = Collator.getInstance(Locale.getDefault())
         val seen = HashSet<String>()
         val apps = ArrayList<AppEntry>(resolved.size)
@@ -137,17 +159,16 @@ object AppRepository {
             if (!seen.add(activity.packageName)) continue
             val label = info.loadLabel(pm)?.toString()?.trim().orEmpty()
                 .ifEmpty { activity.packageName }
-            val icon = try {
-                info.loadIcon(pm)?.toBitmap(iconPx, iconPx)?.asImageBitmap()
-            } catch (_: Throwable) {
-                null
+            val version = try {
+                pm.getPackageInfo(activity.packageName, 0).longVersionCode
+            } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                continue
             }
             apps += AppEntry(
                 label = label,
                 packageName = activity.packageName,
                 className = activity.name,
-                componentKey = "${activity.packageName}/${activity.name}",
-                icon = icon
+                versionCode = version
             )
         }
         apps.sortWith { a, b -> collator.compare(a.label, b.label) }

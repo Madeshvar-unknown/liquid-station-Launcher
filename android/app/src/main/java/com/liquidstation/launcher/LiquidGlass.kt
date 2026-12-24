@@ -63,10 +63,10 @@ fun Modifier.smokedLiquidGlass(
             Color.White.copy(alpha = 0.15f)
         )
     )
-    val strokePx = 1.dp.toPx()
+    val stroke = Stroke(width = 1.dp.toPx())
     onDrawWithContent {
         drawRoundRect(brush = fill, cornerRadius = corner)
-        drawRoundRect(brush = rim, cornerRadius = corner, style = Stroke(width = strokePx))
+        drawRoundRect(brush = rim, cornerRadius = corner, style = stroke)
         drawContent()
     }
 }
