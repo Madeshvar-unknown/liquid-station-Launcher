@@ -134,6 +134,7 @@ pub struct Renderer {
     petal_time: i32,
     petal_viewport: i32,
     time: f64,
+    time_frames: u32,
     pub governor: Governor,
 }
 
@@ -242,6 +243,7 @@ impl Renderer {
             petal_time: loc(petals, c"time"),
             petal_viewport: loc(petals, c"viewport"),
             time: 0.0,
+            time_frames: 0,
             governor: Governor::default(),
         };
         renderer.resize(width, height);
@@ -267,9 +269,19 @@ impl Renderer {
 
     pub unsafe fn render(&mut self, delta: f32, offset: f32, reduced: bool) -> Result<(), String> {
         let dt = delta.clamp(0.0, 0.1);
+        let prev_time = self.time;
         self.time = (self.time + dt as f64) % 3600.0;
         if !self.governor.due(Instant::now(), dt, offset, reduced) {
             return Ok(());
+        }
+        if dt > 0.0 {
+            self.time_frames += 1;
+            if self.time_frames == 1 || self.time_frames == 20 {
+                android_log::info(&format!(
+                    "u_time shared by static/water/petals += dt.clamp(0,0.1) = {dt:.4}s (raw {delta:.4}s); rendered frame {}: {prev_time:.4}s -> {:.4}s; water flow A(+0.095,+0.045) B(+0.055,-0.072) caustics(+0.075,+0.030) UV/s",
+                    self.time_frames, self.time
+                ));
+            }
         }
         let t = self.time as f32;
 

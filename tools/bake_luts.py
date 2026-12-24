@@ -89,30 +89,25 @@ def bake_water_normal() -> bytes:
 
 
 def bake_caustics() -> bytes:
-    """Seamless caustic network built from wrapping periodic wave fields."""
-    raw = bytearray()
+    """Soft, low-contrast caustic tonal flow with no thin zero-crossing ridges."""
+    octaves = (
+        (3, 0.48, 13),
+        (6, 0.30, 41),
+        (12, 0.22, 67),
+    )
+    totals = []
     for py in range(SIZE):
-        v = TAU * py / SIZE
         for px in range(SIZE):
-            u = TAU * px / SIZE
-            a = (
-                math.sin(3.0 * u + 2.0 * v + 0.6)
-                + 0.58 * math.sin(-2.0 * u + 4.0 * v + 1.7)
-                + 0.36 * math.sin(5.0 * u - 3.0 * v + 3.1)
-            )
-            b = (
-                math.sin(4.0 * u - 5.0 * v + 2.4)
-                + 0.47 * math.sin(-6.0 * u - 3.0 * v + 0.8)
-                + 0.30 * math.sin(7.0 * u + 4.0 * v + 5.0)
-            )
-            # Thin bright ridges where either wave field crosses zero.
-            ridge_a = 1.0 - smoothstep(0.0, 0.62, abs(a))
-            ridge_b = 1.0 - smoothstep(0.0, 0.70, abs(b))
-            network = clamp01(0.62 * ridge_a * ridge_a + 0.38 * ridge_b * ridge_b)
-            shimmer = 0.5 + 0.5 * math.sin(6.0 * u + 2.0 * v + 1.3) * math.sin(-3.0 * u + 7.0 * v)
-            value = clamp01(0.12 + 0.76 * network + 0.12 * shimmer * (0.35 + 0.65 * network))
-            raw.append(int(round(value * 255.0)))
-    return bytes(raw)
+            total = 0.0
+            for period, amp, seed in octaves:
+                total += amp * tile_value_noise(px, py, period, seed)
+            totals.append(total)
+    lo = min(totals)
+    span = max(max(totals) - lo, 1e-6)
+    return bytes(
+        int(round((0.14 + 0.72 * (total - lo) / span) * 255.0))
+        for total in totals
+    )
 
 
 def bake_clouds() -> bytes:

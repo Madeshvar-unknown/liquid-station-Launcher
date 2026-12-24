@@ -8,6 +8,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -172,6 +173,11 @@ fun LauncherScreen(
     // Live Alerts pill; no custom notch geometry anymore).
     val drawerTopPadding = topBarInset + 12.dp
     val dockSlidePx = with(density) { 120.dp.toPx() }
+    val dockAlpha by animateFloatAsState(
+        targetValue = if (quickSettingsOpen) 0f else 1f,
+        animationSpec = tween(durationMillis = 180),
+        label = "dockQuickSettings"
+    )
 
     val drawerScrimBrush = remember {
         Brush.verticalGradient(
@@ -249,7 +255,7 @@ fun LauncherScreen(
                         .graphicsLayer {
                             val progress = ((pagerState.currentPage + pagerState.currentPageOffsetFraction) /
                                 (PAGE_COUNT - 1).toFloat()).coerceIn(0f, 1f)
-                            alpha = (1f - progress).coerceIn(0f, 1f)
+                            alpha = (1f - progress).coerceIn(0f, 1f) * dockAlpha
                             translationY = progress * dockSlidePx
                         }
                 )
