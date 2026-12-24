@@ -23,7 +23,8 @@ extern "C" {
     fn eglGetError() -> i32;
 }
 
-// GL_COMPRESSED_RGBA_ASTC_6x6_KHR (not in the GLES 3.0 registry bindings).
+// Linear RGBA ASTC formats.
+const GL_COMPRESSED_RGBA_ASTC_4X4_KHR: u32 = 0x93B0;
 const GL_COMPRESSED_RGBA_ASTC_6X6_KHR: u32 = 0x93B4;
 const LUT_SIZE: i32 = 256;
 
@@ -116,7 +117,6 @@ pub struct Renderer {
     surface: *mut c_void,
     static_prog: u32,
     water_prog: u32,
-    branch_prog: u32,
     petals: u32,
     station_tex: u32,
     water_tex: u32,
@@ -131,11 +131,6 @@ pub struct Renderer {
     w_mode: i32,
     w_scroll: i32,
     w_crop: i32,
-    b_time: i32,
-    b_mode: i32,
-    b_scroll: i32,
-    b_crop: i32,
-    b_cluster: i32,
     petal_time: i32,
     petal_viewport: i32,
     time: f64,
@@ -145,6 +140,12 @@ pub struct Renderer {
 impl Renderer {
     // All GL calls run on the engine's own thread, with its private EGL context current.
     pub unsafe fn new(assets: Assets, width: i32, height: i32) -> Result<Self, String> {
+        let station = &assets.station;
+        let station_format = match (station.block_x, station.block_y) {
+            (4, 4) => GL_COMPRESSED_RGBA_ASTC_4X4_KHR,
+            (6, 6) => GL_COMPRESSED_RGBA_ASTC_6X6_KHR,
+            (x, y) => return Err(format!("Unsupported station ASTC block size {x}x{y}")),
+        };
         let vert = include_str!("background.vert");
         let static_prog = program(vert, include_str!("static.frag"))?;
         let water_prog = match program(vert, include_str!("water.frag")) {
@@ -154,32 +155,22 @@ impl Renderer {
                 return Err(e);
             }
         };
-        let branch_prog = match program(vert, include_str!("branch.frag")) {
-            Ok(p) => p,
-            Err(e) => {
-                gl::DeleteProgram(static_prog);
-                gl::DeleteProgram(water_prog);
-                return Err(e);
-            }
-        };
         let petals = match program(include_str!("petals.vert"), include_str!("petals.frag")) {
             Ok(p) => p,
             Err(e) => {
                 gl::DeleteProgram(static_prog);
                 gl::DeleteProgram(water_prog);
-                gl::DeleteProgram(branch_prog);
                 return Err(e);
             }
         };
         while gl::GetError() != gl::NO_ERROR {}
 
-        // Station artwork: direct ASTC 6x6 upload, no mipmaps.
-        let station = &assets.station;
+        // Station artwork: direct ASTC upload, no mipmaps.
         let station_tex = make_texture(0, gl::CLAMP_TO_EDGE);
         gl::CompressedTexImage2D(
             gl::TEXTURE_2D,
             0,
-            GL_COMPRESSED_RGBA_ASTC_6X6_KHR,
+            station_format,
             station.width,
             station.height,
             0,
@@ -190,7 +181,6 @@ impl Renderer {
             gl::DeleteTextures(1, &station_tex);
             gl::DeleteProgram(static_prog);
             gl::DeleteProgram(water_prog);
-            gl::DeleteProgram(branch_prog);
             gl::DeleteProgram(petals);
             return Err(e);
         }
@@ -222,8 +212,6 @@ impl Renderer {
         set_sampler(water_prog, c"station", 0);
         set_sampler(water_prog, c"water_normal", 1);
         set_sampler(water_prog, c"caustics", 2);
-        gl::UseProgram(branch_prog);
-        set_sampler(branch_prog, c"station", 0);
         gl::BlendFuncSeparate(
             gl::SRC_ALPHA,
             gl::ONE_MINUS_SRC_ALPHA,
@@ -237,7 +225,6 @@ impl Renderer {
             surface: eglGetCurrentSurface(EGL_DRAW),
             static_prog,
             water_prog,
-            branch_prog,
             petals,
             station_tex,
             water_tex,
@@ -252,11 +239,6 @@ impl Renderer {
             w_mode: loc(water_prog, c"u_mode"),
             w_scroll: loc(water_prog, c"scroll"),
             w_crop: loc(water_prog, c"crop"),
-            b_time: loc(branch_prog, c"time"),
-            b_mode: loc(branch_prog, c"u_mode"),
-            b_scroll: loc(branch_prog, c"scroll"),
-            b_crop: loc(branch_prog, c"crop"),
-            b_cluster: loc(branch_prog, c"u_cluster"),
             petal_time: loc(petals, c"time"),
             petal_viewport: loc(petals, c"viewport"),
             time: 0.0,
@@ -275,7 +257,6 @@ impl Renderer {
         for (prog, crop_loc) in [
             (self.static_prog, self.s_crop),
             (self.water_prog, self.w_crop),
-            (self.branch_prog, self.b_crop),
         ] {
             gl::UseProgram(prog);
             gl::Uniform2f(crop_loc, x, x / ratio);
@@ -286,7 +267,7 @@ impl Renderer {
 
     pub unsafe fn render(&mut self, delta: f32, offset: f32, reduced: bool) -> Result<(), String> {
         let dt = delta.clamp(0.0, 0.1);
-        self.time += dt as f64;
+        self.time = (self.time + dt as f64) % 3600.0;
         if !self.governor.due(Instant::now(), dt, offset, reduced) {
             return Ok(());
         }
@@ -311,17 +292,7 @@ impl Renderer {
         gl::Uniform1f(self.w_scroll, offset);
         gl::DrawArrays(gl::TRIANGLES, 0, 6);
 
-        // 3. Five small branch sway meshes over the canopy.
-        gl::UseProgram(self.branch_prog);
-        gl::Uniform1f(self.b_time, t);
-        gl::Uniform1i(self.b_mode, 2);
-        gl::Uniform1f(self.b_scroll, offset);
-        for cluster in 0..5 {
-            gl::Uniform1i(self.b_cluster, cluster);
-            gl::DrawArrays(gl::TRIANGLES, 0, 6);
-        }
-
-        // 4. Instanced falling petals.
+        // 3. Instanced falling petals.
         gl::UseProgram(self.petals);
         gl::Uniform1f(self.petal_time, t);
         gl::DrawArraysInstanced(gl::TRIANGLE_STRIP, 0, 4, 28);
@@ -346,7 +317,6 @@ impl Drop for Renderer {
             }
             gl::DeleteProgram(self.static_prog);
             gl::DeleteProgram(self.water_prog);
-            gl::DeleteProgram(self.branch_prog);
             gl::DeleteProgram(self.petals);
         }
     }

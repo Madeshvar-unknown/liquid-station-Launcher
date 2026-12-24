@@ -3,6 +3,7 @@ package com.liquidstation
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -25,6 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import com.liquidstation.launcher.AppIconCache
 import com.liquidstation.launcher.AppRepository
 import com.liquidstation.launcher.LauncherScreen
 import com.liquidstation.launcher.LiquidLauncherTheme
@@ -127,6 +129,9 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        // Live-wallpaper service keeps this process visible, so the system may not
+        // deliver TRIM_MEMORY_UI_HIDDEN when the launcher UI leaves the foreground.
+        AppIconCache.trim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
         if (ambientWatching) {
             ambientWatching = false
             try {

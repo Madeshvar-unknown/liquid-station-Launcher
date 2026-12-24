@@ -11,6 +11,7 @@ import android.os.Build
 import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import java.io.File
 import java.io.IOException
@@ -28,12 +29,19 @@ import kotlin.coroutines.coroutineContext
 
 internal object AppIconCache {
     private const val ICON_SIZE = 144
-    private const val MAX_ICONS = 48
+    private const val ICON_BYTES = ICON_SIZE * ICON_SIZE * 4
+    // Bounded at ~4.4 MiB (~4-6 MiB budget), up to 56 cached icons.
+    private const val MAX_DRAWER_BYTES = 56 * ICON_BYTES
     @OptIn(ExperimentalCoroutinesApi::class)
     private val io = Dispatchers.IO.limitedParallelism(4)
     private val locks = Array(32) { Mutex() }
     private val stateLock = Any()
-    private val drawer = LruCache<String, ImageBitmap>(MAX_ICONS)
+    private val drawer = object : LruCache<String, ImageBitmap>(MAX_DRAWER_BYTES) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int {
+            val bytes = value.asAndroidBitmap().allocationByteCount
+            return if (bytes > 0) bytes else ICON_BYTES
+        }
+    }
     private val pinned = mutableMapOf<String, ImageBitmap>()
     private var validKeys = emptySet<String>()
     private var dockKeys = emptySet<String>()
@@ -95,12 +103,14 @@ internal object AppIconCache {
         }
     }
 
-    fun trim(background: Boolean) {
+    fun trim(level: Int) {
         val previous = synchronized(stateLock) {
             val job = drawerJob
             drawerJob = SupervisorJob()
-            if (background) drawer.evictAll() else drawer.trimToSize(MAX_ICONS / 2)
-            Log.d("AppIconCache", "trim background=$background drawer=${drawer.size()} pinned=${pinned.size}")
+            val before = drawer.size()
+            // Drop all non-dock icons; the 5 pinned dock icons and disk WebP cache stay warm.
+            drawer.evictAll()
+            Log.i("AppIconCache", "trim level=$level freedBytes=$before pinned=${pinned.size}")
             job
         }
         previous.cancel()

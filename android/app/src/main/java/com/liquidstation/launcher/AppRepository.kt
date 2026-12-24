@@ -81,7 +81,7 @@ object AppRepository {
 
             override fun onTrimMemory(level: Int) {
                 if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
-                    AppIconCache.trim(level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND)
+                    AppIconCache.trim(level)
                 }
             }
         })
