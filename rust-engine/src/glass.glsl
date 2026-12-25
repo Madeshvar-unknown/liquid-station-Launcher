@@ -22,7 +22,9 @@ mediump vec3 frost(vec2 center, vec2 stepUV) {
     mediump vec3 taps = texture(station, center).rgb * 2.0;
     taps += texture(station, center + dx).rgb + texture(station, center - dx).rgb;
     taps += texture(station, center + dy).rgb + texture(station, center - dy).rgb;
-    return taps / 6.0;
+    taps += texture(station, center + dx + dy).rgb + texture(station, center - dx - dy).rgb;
+    taps += texture(station, center + dx - dy).rgb + texture(station, center - dx + dy).rgb;
+    return taps / 10.0;
 }
 
 void main() {
@@ -62,8 +64,8 @@ void main() {
             mediump vec3 blurred = frost(bent, uvPerPixel * (unit * 0.0065));
             mediump vec3 glass = mix(scene, blurred, 0.48 + 0.48 * bevel);
             float diagonal = dot(p / halfSize, vec2(0.64, 0.36));
-            float streak = diagonal - 0.85 * sin(time * 0.44);
-            mediump float sheen = 0.065 * exp(-9.0 * streak * streak);
+            float streak = diagonal - 1.25 * sin(time * 0.23);
+            mediump float sheen = 0.048 * exp(-12.0 * streak * streak);
             mediump float key = 0.5 + 0.5 * dot(normal, vec2(-0.6, -0.8));
             mediump float rim = smoothstep(-1.7, -0.7, d) * (0.22 + 0.58 * key * key);
             glass *= 1.0 - 0.065 * bevel * (1.0 - key);

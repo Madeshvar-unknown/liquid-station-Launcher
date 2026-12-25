@@ -1,0 +1,84 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/glass_crystal"
+    android:clipToOutline="true"
+    android:id="@+id/widget_root">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_flute_repeat"
+        android:visibility="gone"
+        android:alpha="0.32"
+        android:id="@+id/flutes" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="10dp">
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:id="@+id/sun_pair">
+                <ImageView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitCenter"
+                    android:id="@+id/arc"
+                    android:layout_weight="1" />
+                <LinearLayout
+                    android:layout_width="65dp"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:gravity="center">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:textSize="12sp"
+                        android:autoSizeMaxTextSize="12sp"
+                        android:text="↑ 06:33"
+                        android:id="@+id/rise"
+                        android:layout_weight="1"
+                        style="@style/WidgetInk" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:textSize="12sp"
+                        android:autoSizeMaxTextSize="12sp"
+                        android:text="↓ 18:03"
+                        android:id="@+id/set"
+                        android:layout_weight="1"
+                        style="@style/WidgetInk" />
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="0dp"
+                        android:textSize="10sp"
+                        android:autoSizeMaxTextSize="10sp"
+                        android:text="Today"
+                        android:id="@+id/next_event"
+                        android:layout_weight="1"
+                        style="@style/WidgetInk" />
+                </LinearLayout>
+            </LinearLayout>
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:textSize="13sp"
+                android:autoSizeMaxTextSize="13sp"
+                android:visibility="gone"
+                android:text="Set city in Studio"
+                android:id="@+id/unset"
+                style="@style/WidgetInk" />
+        </FrameLayout>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:id="@+id/calibrate" />
+</FrameLayout>

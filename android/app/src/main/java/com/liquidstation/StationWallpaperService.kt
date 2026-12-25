@@ -16,6 +16,11 @@ import java.util.concurrent.CountDownLatch
 import java.lang.ref.WeakReference
 
 class StationWallpaperService : WallpaperService() {
+    companion object {
+        internal var firstPage = false
+            private set
+    }
+
     // One bus listener serves both the installed wallpaper and picker preview.
     private val engines = mutableSetOf<StationEngine>()
     private val mainHandler = Handler(android.os.Looper.getMainLooper())
@@ -72,11 +77,14 @@ class StationWallpaperService : WallpaperService() {
         private val renderer = WallpaperRenderer(assets, handler)
         private val power = getSystemService(PowerManager::class.java)
         private var visible = false
+        private var pageOne = false
+        private var awake = false
+        private val empty = FloatArray(20)
         private val widgetEvents = VisibleWidgetEvents(this@StationWallpaperService)
 
         private val screenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                updateVisibility(intent.action == Intent.ACTION_SCREEN_ON && power.isInteractive)
+                updateVisibility(intent.action != Intent.ACTION_SCREEN_OFF && power.isInteractive)
             }
         }
 
@@ -89,11 +97,17 @@ class StationWallpaperService : WallpaperService() {
             registerReceiver(screenReceiver, IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_USER_PRESENT)
             })
         }
 
         fun setGlass(data: FloatArray) {
-            handler.post { renderer.updateGlass(data) }
+            val enabled = !isPreview && pageOne && visible && awake &&
+                resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT &&
+                !getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
+            if (!isPreview) firstPage = enabled
+            val zones = if (enabled) data else empty
+            handler.post { renderer.updateGlass(zones) }
         }
 
         fun ripple(x: Float, y: Float) {
@@ -106,6 +120,8 @@ class StationWallpaperService : WallpaperService() {
         }
 
         private fun updateVisibility(interactive: Boolean) {
+            awake = interactive
+            setGlass(glass)
             val active = visible && interactive
             handler.post { renderer.setActive(active) }
             if (!isPreview) widgetEvents.setVisible(active)
@@ -121,6 +137,11 @@ class StationWallpaperService : WallpaperService() {
             xOffset: Float, yOffset: Float, xOffsetStep: Float, yOffsetStep: Float,
             xPixelOffset: Int, yPixelOffset: Int
         ) {
+            val first = xOffset == 0f && xOffsetStep > 0f
+            if (first != pageOne) {
+                pageOne = first
+                setGlass(glass)
+            }
             handler.post { renderer.offset = xOffset.coerceIn(0f, 1f) }
         }
 
@@ -148,6 +169,7 @@ class StationWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            if (!isPreview) firstPage = false
             engines.remove(this)
             widgetEvents.setVisible(false)
             unregisterReceiver(screenReceiver)

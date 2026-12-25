@@ -13,7 +13,7 @@
     <string name="desc_battery">Charge level and next alarm</string>
     <string name="name_controls">Control Capsule</string>
     <string name="desc_controls">Torch, sound, DND and media toggles</string>
-    <string name="name_sun">Sun Times</string>
+    <string name="name_sun">Solar Arc</string>
     <string name="desc_sun">Offline next sunrise and sunset</string>
     <color name="ink">#F8FCFF</color>
     <color name="muted">#D4ECFF</color>
@@ -22,8 +22,9 @@
     <color name="amber">#FFD27D</color>
     <color name="hairline">#2BFFFFFF</color>
     <style name="WidgetInk">
+        <item name="android:textFontWeight">500</item>
         <item name="android:textColor">@color/ink</item>
-        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">@font/inter_variable</item>
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:shadowColor">#8C000000</item>
@@ -36,4 +37,12 @@
         <item name="android:autoSizeMinTextSize">7sp</item>
         <item name="android:autoSizeStepGranularity">1sp</item>
     </style>
+    <string name="name_focus">Focus Timer</string>
+    <string name="desc_focus">Focus, deep work and breaks</string>
+    <string name="name_orbital">Orbital Clock</string>
+    <string name="desc_orbital">Orbiting hour and minute capsules</string>
+    <string name="name_streak">Streak Heatmap</string>
+    <string name="desc_streak">Tap to check in today</string>
+    <string name="name_media">Media Bar</string>
+    <string name="desc_media">Adjust music volume</string>
 </resources>

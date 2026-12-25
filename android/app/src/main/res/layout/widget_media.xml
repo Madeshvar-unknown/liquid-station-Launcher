@@ -1,0 +1,66 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/glass_crystal"
+    android:clipToOutline="true"
+    android:id="@+id/widget_root">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_flute_repeat"
+        android:visibility="gone"
+        android:alpha="0.32"
+        android:id="@+id/flutes" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="10dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center">
+            <TextView
+                android:layout_width="22dp"
+                android:layout_height="match_parent"
+                android:textSize="22sp"
+                android:autoSizeMaxTextSize="22sp"
+                android:background="@drawable/bg_well_content"
+                android:paddingHorizontal="4dp"
+                android:layout_margin="1dp"
+                android:text="âˆ’"
+                android:id="@+id/lower"
+                style="@style/WidgetInk" />
+            <ImageView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:scaleType="fitCenter"
+                android:id="@+id/volume"
+                android:layout_weight="1" />
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="match_parent"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_media"
+                android:contentDescription="Mute"
+                android:id="@+id/mute" />
+            <TextView
+                android:layout_width="22dp"
+                android:layout_height="match_parent"
+                android:textSize="22sp"
+                android:autoSizeMaxTextSize="22sp"
+                android:background="@drawable/bg_well_content"
+                android:paddingHorizontal="4dp"
+                android:layout_margin="1dp"
+                android:text="+"
+                android:id="@+id/raise"
+                style="@style/WidgetInk" />
+        </LinearLayout>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:id="@+id/calibrate" />
+</FrameLayout>

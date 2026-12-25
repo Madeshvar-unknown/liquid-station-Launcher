@@ -7,11 +7,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
+import android.graphics.*
 import android.os.BatteryManager
+import android.os.Build
+import android.os.Bundle
 import android.text.format.DateFormat
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import com.liquidstation.LiquidGlassPrefs
@@ -19,22 +20,32 @@ import com.liquidstation.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
-import kotlin.math.roundToInt
+import kotlin.math.*
 
-internal data class WidgetSpec(val name: Int, val size: String, val provider: Class<out StationWidget>)
+internal data class WidgetSpec(val name: Int, val size: String, val create: () -> StationWidget) {
+    val provider get() = create().javaClass
+}
+
 internal val gallery = listOf(
-    WidgetSpec(R.string.name_hero, "4×2", FlutedHeroClockWidget::class.java),
-    WidgetSpec(R.string.name_stack, "1×2", FlutedStackedClockWidget::class.java),
-    WidgetSpec(R.string.name_analog, "2×2", SakuraAnalogClockWidget::class.java),
-    WidgetSpec(R.string.name_calendar, "2×2", FlutedCalendarDotsWidget::class.java),
-    WidgetSpec(R.string.name_world, "4×1", FlutedWorldClocksWidget::class.java),
-    WidgetSpec(R.string.name_battery, "2×2", FlutedBatteryAlarmWidget::class.java),
-    WidgetSpec(R.string.name_controls, "2×2", FlutedControlCapsuleWidget::class.java),
-    WidgetSpec(R.string.name_sun, "2×1", FlutedSunTimesWidget::class.java),
+    WidgetSpec(R.string.name_hero, "4Ã—2", ::FlutedHeroClockWidget),
+    WidgetSpec(R.string.name_stack, "1Ã—2", ::FlutedStackedClockWidget),
+    WidgetSpec(R.string.name_analog, "2Ã—2", ::SakuraAnalogClockWidget),
+    WidgetSpec(R.string.name_calendar, "2Ã—2", ::FlutedCalendarDotsWidget),
+    WidgetSpec(R.string.name_world, "4Ã—1", ::FlutedWorldClocksWidget),
+    WidgetSpec(R.string.name_battery, "2Ã—2", ::FlutedBatteryAlarmWidget),
+    WidgetSpec(R.string.name_controls, "2Ã—2", ::FlutedControlCapsuleWidget),
+    WidgetSpec(R.string.name_sun, "2Ã—1", ::FlutedSunTimesWidget),
+    WidgetSpec(R.string.name_focus, "2Ã—1", ::LiquidFocusTimerWidget),
+    WidgetSpec(R.string.name_orbital, "2Ã—2", ::LiquidOrbitalClockWidget),
+    WidgetSpec(R.string.name_streak, "2Ã—2", ::LiquidStreakHeatmapWidget),
+    WidgetSpec(R.string.name_media, "2Ã—1", ::LiquidMediaBarWidget)
 )
+
+internal fun refreshWidgets(context: Context) = gallery.forEach { it.create().refresh(context) }
 
 abstract class StationWidget(private val layout: Int) : AppWidgetProvider() {
     final override fun onReceive(context: Context, intent: Intent) {
@@ -48,132 +59,245 @@ abstract class StationWidget(private val layout: Int) : AppWidgetProvider() {
     internal fun refresh(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         for (id in manager.getAppWidgetIds(ComponentName(context, javaClass))) {
-            manager.updateAppWidget(id, views(context, id))
+            manager.updateAppWidget(id, views(context, id, manager.getAppWidgetOptions(id)))
+        }
+    }
+
+    override fun onDeleted(context: Context, ids: IntArray) {
+        for (id in ids) {
+            LiquidGlassPrefs.forget(context, id)
+            LiquidGlassPrefs.preferences(context).edit().remove("year_$id").apply()
         }
     }
 
     final override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        if (ids.isEmpty()) return
         val owned = manager.getAppWidgetIds(ComponentName(context, javaClass))
-        for (id in owned) if (id in ids) manager.updateAppWidget(id, views(context, id))
+        for (id in owned) if (id in ids) manager.updateAppWidget(id, views(context, id, manager.getAppWidgetOptions(id)))
     }
 
-    internal fun views(context: Context, id: Int) = RemoteViews(context.packageName, layout).apply {
-        render(context, id)
+    final override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
+        if (manager.getAppWidgetInfo(id)?.provider != ComponentName(context, javaClass)) return
+        LiquidGlassPrefs.forget(context, id)
+        manager.updateAppWidget(id, views(context, id, manager.getAppWidgetOptions(id)))
     }
 
-    protected open fun RemoteViews.render(context: Context, id: Int) {
+    @Suppress("DEPRECATION")
+    private fun views(context: Context, id: Int, options: Bundle): RemoteViews {
+        val prefs = LiquidGlassPrefs.preferences(context)
+        val sizes = if (Build.VERSION.SDK_INT >= 31) {
+            options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                .orEmpty().filter { it.width > 0 && it.height > 0 }.distinct().take(16)
+        } else emptyList()
+        val landscape = context.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        fun dimension(key: String) = options.getInt(key).takeIf { it > 0 }?.toFloat() ?: 140f
+        val fallback = SizeF(
+            dimension(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH else AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+            dimension(if (landscape) AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT else AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+        )
+        fun build(size: SizeF) = RemoteViews(context.packageName, layoutFor(size)).apply {
+            val shell = when (prefs.getString("glass_style", "crystal")) {
+                "sakura" -> R.drawable.glass_sakura
+                "smoked" -> R.drawable.glass_smoked
+                else -> R.drawable.glass_crystal
+            }
+            setInt(R.id.widget_root, "setBackgroundResource", shell)
+            show(R.id.flutes, prefs.getBoolean("glass_flutes_enabled", false))
+            render(context, id, size, 90000 / sizes.size.coerceAtLeast(1))
+            val armed = prefs.getBoolean("calibrating", false)
+            show(R.id.calibrate, armed)
+            if (armed) bind(context, id, R.id.calibrate, Tap.CALIBRATE)
+        }
+        return if (Build.VERSION.SDK_INT >= 31 && sizes.isNotEmpty()) RemoteViews(sizes.associateWith(::build))
+        else build(fallback)
+    }
+
+    protected open fun layoutFor(size: SizeF) = layout
+    protected open fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
         bind(context, id, R.id.widget_root, Tap.ALARMS)
     }
 }
+
+internal fun RemoteViews.show(id: Int, visible: Boolean) =
+    setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+
+// The host parcels every responsive variant together. Split 360,000 bytes across them.
+internal fun surface(w: Float, h: Float, pixels: Int, maxW: Int = 380, maxH: Int = 380): Bitmap {
+    val width = w.coerceAtLeast(1f)
+    val height = h.coerceAtLeast(1f)
+    val scale = minOf(maxW / width, maxH / height, sqrt(pixels / (width * height)))
+    return Bitmap.createBitmap((width * scale).toInt().coerceAtLeast(1),
+        (height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+}
+
+internal fun ink(context: Context, weight: Int = 600) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    typeface = Typeface.create(context.resources.getFont(R.font.inter_variable), weight, false)
+    fontFeatureSettings = "tnum"
+    textAlign = Paint.Align.CENTER
+    color = Color.WHITE
+}
+
+internal const val AQUA = 0xFF8CE6FF.toInt()
+internal const val AMBER = 0xFFFFD27D.toInt()
 
 class FlutedStackedClockWidget : StationWidget(R.layout.widget_stack)
 class SakuraAnalogClockWidget : StationWidget(R.layout.widget_analog)
+class LiquidOrbitalClockWidget : StationWidget(R.layout.widget_orbital)
 
 class FlutedHeroClockWidget : StationWidget(R.layout.widget_hero) {
-    override fun RemoteViews.render(context: Context, id: Int) {
+    override fun layoutFor(size: SizeF) = when {
+        size.width < 225 || size.height < 96 -> R.layout.widget_hero_small
+        size.height >= 188 -> R.layout.widget_hero_large
+        else -> R.layout.widget_hero
+    }
+
+    override fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
         bind(context, id, R.id.widget_root, Tap.ALARMS)
+        val layout = layoutFor(size)
+        val battery = Battery(context)
+        setImageViewResource(R.id.charge_dot, if (battery.charging) R.drawable.widget_dot_amber else R.drawable.widget_dot_aqua)
+        if (layout == R.layout.widget_hero_small) return
         bind(context, id, R.id.charge_pill, Tap.BATTERY)
-        battery(context, false)
+        setTextViewText(R.id.alarm, battery.alarm)
+        setTextViewText(R.id.charge, battery.label)
+        if (layout == R.layout.widget_hero_large) {
+            val date = LocalDate.now()
+            setTextViewText(R.id.day, "D${date.dayOfYear} / ${date.lengthOfYear()}")
+            setProgressBar(R.id.progress, date.lengthOfYear(), date.dayOfYear, false)
+            setTextViewText(R.id.next_sun, solar(context)?.nextLabel ?: "Set sun city")
+            bind(context, id, R.id.next_sun, Tap.STUDIO)
+        }
     }
 }
 
-class FlutedBatteryAlarmWidget : StationWidget(R.layout.widget_battery) {
-    override fun RemoteViews.render(context: Context, id: Int) {
-        bind(context, id, R.id.widget_root, Tap.REFRESH)
-        bind(context, id, R.id.settings, Tap.BATTERY)
-        bind(context, id, R.id.alarm_pill, Tap.ALARMS)
-        battery(context, true)
-    }
-}
-
-private fun RemoteViews.battery(context: Context, detailed: Boolean) {
-    val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-    val level = context.getSystemService(BatteryManager::class.java)
-        .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+private class Battery(context: Context) {
+    private val sticky = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    val level = context.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    val label = if (level in 0..100) "$level%" else "â€”"
     val charging = when (sticky?.getIntExtra(BatteryManager.EXTRA_STATUS, 0)) {
         BatteryManager.BATTERY_STATUS_CHARGING, BatteryManager.BATTERY_STATUS_FULL -> true
         else -> false
     }
-    val alarm = context.getSystemService(AlarmManager::class.java).nextAlarmClock
-    val pattern = if (DateFormat.is24HourFormat(context)) "EEE HH:mm" else "EEE h:mm a"
-    setTextViewText(R.id.alarm, alarm?.let {
+    val temp = sticky?.takeIf { it.hasExtra(BatteryManager.EXTRA_TEMPERATURE) }
+        ?.let { "${it.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10f} Â°C" } ?: "â€” Â°C"
+    val health = when (sticky?.getIntExtra(BatteryManager.EXTRA_HEALTH, 0)) {
+        BatteryManager.BATTERY_HEALTH_GOOD -> "Good"
+        BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Hot"
+        BatteryManager.BATTERY_HEALTH_COLD -> "Cold"
+        BatteryManager.BATTERY_HEALTH_DEAD -> "Dead"
+        BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Overvoltage"
+        BatteryManager.BATTERY_HEALTH_UNSPECIFIED_FAILURE -> "Failure"
+        else -> "Unknown"
+    }
+    val alarm = context.getSystemService(AlarmManager::class.java).nextAlarmClock?.let {
+        val pattern = if (DateFormat.is24HourFormat(context)) "EEE HH:mm" else "EEE h:mm a"
         Instant.ofEpochMilli(it.triggerTime).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern(pattern))
-    } ?: "No alarm")
-    setTextViewText(R.id.charge, if (level in 0..100) "$level%" else "—")
-    setImageViewResource(R.id.charge_dot, if (charging) R.drawable.widget_dot_amber else R.drawable.widget_dot_aqua)
-    if (!detailed) return
-    val plugged = sticky?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-    val source = when (plugged) {
-        BatteryManager.BATTERY_PLUGGED_AC -> "AC"
-        BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-        BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Wireless"
-        else -> "Power"
+    } ?: "No alarm"
+}
+
+class FlutedBatteryAlarmWidget : StationWidget(R.layout.widget_battery) {
+    override fun layoutFor(size: SizeF) =
+        if (size.width >= 220 && size.width > size.height * 1.35f) R.layout.widget_battery_wide else R.layout.widget_battery
+
+    override fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
+        bind(context, id, R.id.widget_root, Tap.REFRESH)
+        bind(context, id, R.id.alarm, Tap.ALARMS)
+        val b = Battery(context)
+        val wide = layoutFor(size) == R.layout.widget_battery_wide
+        if (wide) {
+            setTextViewText(R.id.status, if (b.charging) "Charging" else "On battery")
+            setTextViewText(R.id.temp, b.temp)
+            setTextViewText(R.id.health, "Health Â· ${b.health}")
+            bind(context, id, R.id.health, Tap.BATTERY)
+        }
+        setTextViewText(R.id.alarm, b.alarm)
+        val side = min(if (wide) (size.width - 24) / 2 else size.width - 24, size.height - if (wide) 24 else 47)
+        val bitmap = surface(side, side, pixels, 280, 280)
+        val c = Canvas(bitmap)
+        val p = ink(context, 700)
+        c.scale(bitmap.width / 100f, bitmap.height / 100f)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 6f
+        val color = if (b.charging) AMBER else AQUA
+        repeat(50) {
+            val on = it * 2 < b.level
+            p.color = if (on) color else 0x2EFFFFFF
+            if (on) p.setShadowLayer(4f, 0f, 0f, color) else p.clearShadowLayer()
+            c.drawArc(7f, 7f, 93f, 93f, 120f + it * 6, 4.7f, false, p)
+        }
+        p.clearShadowLayer()
+        p.style = Paint.Style.FILL
+        p.color = Color.WHITE
+        p.textSize = if (b.level == 100) 23f else 28f
+        c.drawText(b.label, 50f, 59f, p)
+        p.color = color
+        c.drawCircle(50f, 88f, 4f, p)
+        setContentDescription(R.id.gauge, "${b.label} Â· ${if (b.charging) "Charging" else "On battery"} Â· ${b.temp}")
+        setImageViewBitmap(R.id.gauge, bitmap)
     }
-    setTextViewText(R.id.status, when {
-        charging && level == 100 -> "Full · $source"
-        charging -> "Charging · $source"
-        plugged != 0 -> "Paused · $source"
-        else -> "On battery · Tap to refresh"
-    })
-    val bitmap = Bitmap.createBitmap(280, 16, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    val color = context.getColor(if (charging) R.color.amber else R.color.aqua)
-    repeat(20) {
-        paint.color = if (it < (level / 5f).roundToInt()) color else 0x33FFFFFF
-        canvas.drawRoundRect(it * 14f, 0f, it * 14f + 10.5f, 16f, 6f, 6f, paint)
-    }
-    setImageViewBitmap(R.id.segments, bitmap)
 }
 
 class FlutedCalendarDotsWidget : StationWidget(R.layout.widget_calendar) {
-    override fun onDeleted(context: Context, ids: IntArray) {
-        val prefs = LiquidGlassPrefs.preferences(context)
-        val owned = AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, javaClass))
-        ids.filterNot { it in owned }.forEach { prefs.edit().remove("year_$it").apply() }
-    }
-
-    override fun RemoteViews.render(context: Context, id: Int) {
+    override fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
         bind(context, id, R.id.widget_root, Tap.CALENDAR_MODE)
         bind(context, id, R.id.open_calendar, Tap.CALENDAR)
         val year = LiquidGlassPrefs.preferences(context).getBoolean("year_$id", false)
         val date = LocalDate.now()
-        val locale = Locale.getDefault()
-        val day = if (year) date.dayOfYear else date.dayOfMonth
-        val total = if (year) date.lengthOfYear() else date.lengthOfMonth()
-        setTextViewText(R.id.mode, if (year) "YEAR" else date.month.getDisplayName(TextStyle.FULL, locale).uppercase(locale))
-        setTextViewText(R.id.today, if (year) "${(100f * day / total).roundToInt()}%" else "$day")
-        setTextViewText(R.id.caption, if (year) "D$day / $total" else date.dayOfWeek.getDisplayName(TextStyle.FULL, locale))
-        setViewVisibility(R.id.weekdays, if (year) View.GONE else View.VISIBLE)
-        val bitmap = Bitmap.createBitmap(320, 220, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = 0xEBFFFFFF.toInt()
-            strokeWidth = 2.2f
-        }
-        val columns = if (year) 24 else 7
-        val offset = if (year) 0 else date.withDayOfMonth(1).dayOfWeek.value - 1
-        val rows = (offset + total + columns - 1) / columns
-        val colWidth = 320f / columns
-        val rowHeight = 220f / rows
-        val radius = minOf(colWidth, rowHeight) * if (year) 0.28f else 0.27f
-        for (i in 1..total) {
-            val pos = offset + i - 1
-            val x = (pos % columns + 0.5f) * colWidth
-            val y = (pos / columns + 0.5f) * rowHeight
-            if (i == day) {
-                paint.color = 0x4D8CE6FF
-                canvas.drawCircle(x, y, radius * 1.75f, paint)
-                paint.color = context.getColor(R.color.aqua)
-                canvas.drawCircle(x, y, radius, paint)
-                canvas.drawCircle(x, y, radius * 1.24f, ring)
-            } else {
-                paint.color = if (i < day) 0xB3E6F4FF.toInt() else 0x33FFFFFF
-                canvas.drawCircle(x, y, radius, paint)
+        val percent = "${(100f * date.dayOfYear / date.lengthOfYear()).roundToInt()}%"
+        val month = date.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).uppercase()
+        setTextViewText(R.id.mode, if (year) "YEAR Â· ${date.year}" else month)
+        setTextViewText(R.id.today, if (year) percent else date.dayOfMonth.toString())
+        val bitmap = surface(size.width - 24, size.height - 48, pixels)
+        val c = Canvas(bitmap)
+        val p = ink(context)
+        val w = bitmap.width.toFloat()
+        val h = bitmap.height.toFloat()
+        val wide = size.width >= 220 && size.width >= size.height * 1.45f
+        val grid = if (wide) w * .58f else w
+        if (!year || wide) {
+            val offset = date.withDayOfMonth(1).dayOfWeek.value - 1
+            val rows = (offset + date.lengthOfMonth() + 6) / 7
+            val cellW = grid / 7
+            val cellH = h / (rows + 1)
+            val radius = min(cellW, cellH) * .28f
+            p.textSize = radius * 2.1f
+            for (i in 0..6) c.drawText("MTWTFSS"[i].toString(), (i + .5f) * cellW, cellH * .72f, p)
+            for (i in 1..date.lengthOfMonth()) {
+                val pos = offset + i - 1
+                val x = (pos % 7 + .5f) * cellW
+                val y = (pos / 7 + 1.5f) * cellH
+                if (i == date.dayOfMonth) {
+                    p.color = 0x688CE6FF
+                    c.drawCircle(x, y, radius * 1.72f, p)
+                    p.color = AQUA
+                    c.drawCircle(x, y, radius, p)
+                    p.style = Paint.Style.STROKE
+                    p.strokeWidth = radius * .21f
+                    p.color = Color.WHITE
+                    c.drawCircle(x, y, radius * 1.19f, p)
+                    p.style = Paint.Style.FILL
+                } else {
+                    p.color = if (i < date.dayOfMonth) 0xC8E6F4FF.toInt() else 0x55FFFFFF
+                    c.drawCircle(x, y, radius, p)
+                }
             }
+        }
+        if (year || wide) {
+            val left = if (wide) grid else 0f
+            val cx = (left + w) / 2
+            val r = min((w - left) * .39f, h * .32f)
+            val cy = h * .39f
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = r * .13f
+            p.color = 0x35FFFFFF
+            c.drawCircle(cx, cy, r, p)
+            p.color = AQUA
+            c.drawArc(cx-r, cy-r, cx+r, cy+r, -90f, 360f * date.dayOfYear / date.lengthOfYear(), false, p)
+            p.color = Color.WHITE
+            p.style = Paint.Style.FILL
+            p.textSize = r * .63f
+            c.drawText(percent, cx, cy + r * .22f, p)
+            p.textSize = r * .38f
+            c.drawText("D${date.dayOfYear} / ${date.lengthOfYear()}", cx, h * .91f, p)
         }
         setImageViewBitmap(R.id.matrix, bitmap)
     }
@@ -182,7 +306,7 @@ class FlutedCalendarDotsWidget : StationWidget(R.layout.widget_calendar) {
 internal val defaults = listOf("Europe/London", "America/New_York", "Asia/Tokyo")
 
 class FlutedWorldClocksWidget : StationWidget(R.layout.widget_world) {
-    override fun RemoteViews.render(context: Context, id: Int) {
+    override fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
         bind(context, id, R.id.widget_root, Tap.ALARMS)
         val prefs = LiquidGlassPrefs.preferences(context)
         val cities = intArrayOf(R.id.city1, R.id.city2, R.id.city3)
@@ -198,33 +322,5 @@ class FlutedWorldClocksWidget : StationWidget(R.layout.widget_world) {
             setTextViewText(cities[index], name)
             setString(times[index], "setTimeZone", zone)
         }
-    }
-}
-
-class FlutedSunTimesWidget : StationWidget(R.layout.widget_sun) {
-    override fun RemoteViews.render(context: Context, id: Int) {
-        val prefs = LiquidGlassPrefs.preferences(context)
-        val lat = prefs.getString("sun_lat", null)?.toDoubleOrNull()
-        val lon = prefs.getString("sun_lon", null)?.toDoubleOrNull()
-        val ready = lat != null && lon != null
-        setViewVisibility(R.id.sun_pair, if (ready) View.VISIBLE else View.GONE)
-        setViewVisibility(R.id.unset, if (ready) View.GONE else View.VISIBLE)
-        bind(context, id, R.id.widget_root, if (ready) Tap.SUN else Tap.STUDIO)
-        if (lat == null || lon == null) return
-        val now = java.time.ZonedDateTime.now()
-        val city = prefs.getString("sun_label", "")
-        setContentDescription(R.id.sun_pair, "Sun times for $city in device time")
-        fun event(rise: Boolean, time: Int, hint: Int) {
-            val at = SunCalculator.nextLocalEvent(now, lat, lon, rise)
-            val totalMinutes = at?.let { java.time.Duration.between(now.toInstant(), it).toMinutes().coerceAtLeast(0L) }
-            setTextViewText(time, at?.atZone(now.zone)?.format(DateTimeFormatter.ofPattern("HH:mm")) ?: "—")
-            setTextViewText(hint, when {
-                totalMinutes == null -> "No event"
-                totalMinutes >= 60L -> "in ${totalMinutes / 60}h ${totalMinutes % 60}m"
-                else -> "in ${totalMinutes}m"
-            })
-        }
-        event(true, R.id.rise, R.id.rise_hint)
-        event(false, R.id.set, R.id.set_hint)
     }
 }

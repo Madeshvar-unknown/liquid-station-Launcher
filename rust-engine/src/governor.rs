@@ -25,7 +25,7 @@ impl Governor {
         }
         let burst = self
             .last_input
-            .is_some_and(|t| now.duration_since(t) < Duration::from_millis(800));
+            .is_some_and(|t| now.duration_since(t) < Duration::from_millis(600));
         let interval = if burst {
             1.0 / 120.0
         } else if reduced {
@@ -71,14 +71,14 @@ mod tests {
     }
 
     #[test]
-    fn scroll_renews_burst_until_800ms_then_resume_draws_immediately() {
+    fn scroll_renews_burst_until_600ms_then_resume_draws_immediately() {
         let mut g = Governor::default();
         let now = Instant::now();
         let dt = 1.0 / 120.0;
         g.due(now, 0.0, 0.0, false);
         assert!(g.due(now, dt, 0.1, false));
-        assert!(g.due(now + Duration::from_millis(799), dt, 0.1, false));
-        assert!(!g.due(now + Duration::from_millis(800), dt, 0.1, false));
+        assert!(g.due(now + Duration::from_millis(599), dt, 0.1, false));
+        assert!(!g.due(now + Duration::from_millis(600), dt, 0.1, false));
         assert!(g.due(now + Duration::from_secs(5), 0.0, 0.1, false));
     }
 }

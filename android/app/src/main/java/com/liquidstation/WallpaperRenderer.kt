@@ -26,7 +26,7 @@ internal class WallpaperRenderer(
     private var retries = 0
     private var burstUntilNanos = 0L
     private var lastRenderedOffset = Float.NaN
-    private val burstWindowNs = 800_000_000L
+    private val burstWindowNs = 600_000_000L
     private var glass: FloatArray? = null
     private var glassDirty = false
     private var lastCallbackNanos = 0L

@@ -48,7 +48,9 @@ internal fun LiquidStationStudio(
 ) {
     val context = LocalContext.current
     val prefs = remember { LiquidGlassPrefs.preferences(context) }
-    var zones by remember { mutableStateOf((0..3).any { LiquidGlassPrefs.glassEnabled(context, it) }) }
+    var style by remember { mutableStateOf(prefs.getString("glass_style", "crystal")) }
+    var flutes by remember { mutableStateOf(prefs.getBoolean("glass_flutes_enabled", false)) }
+    var habit by rememberSaveable { mutableStateOf(prefs.getString("habit", "Focus").orEmpty()) }
     Column(
         Modifier.fillMaxSize()
             .background(Brush.verticalGradient(listOf(Color(0xFF15283C), Color(0xFF090F19))))
@@ -59,7 +61,32 @@ internal fun LiquidStationStudio(
         Text("Liquid Station Studio", color = Color.White, fontFamily = InterFont,
             fontWeight = FontWeight.SemiBold, fontSize = 28.sp)
         StudioAction("Apply Live Wallpaper", onApplyWallpaper)
-        Heading("Widget gallery")
+        Heading("Glass material")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("crystal", "sakura", "smoked").forEach { key ->
+                FilterChip(selected = style == key, onClick = {
+                    style = key
+                    prefs.edit().putString("glass_style", key).apply()
+                    refreshWidgets(context)
+                }, label = { Text(key.replaceFirstChar { it.uppercase() }, fontFamily = InterFont,
+                    color = if (style == key) Color.Black else Color.White) })
+            }
+        }
+        Toggle("Flutes", flutes) {
+            flutes = it
+            prefs.edit().putBoolean("glass_flutes_enabled", it).apply()
+            refreshWidgets(context)
+        }
+        StudioAction("Calibrate Live Blur (Page 1 Only)") {
+            prefs.edit().putBoolean("calibrating", true).apply()
+            refreshWidgets(context)
+            Toast.makeText(context, "Return to Page 1 and tap one widget", Toast.LENGTH_LONG).show()
+        }
+        StudioAction("Clear blur and cancel calibration") {
+            LiquidGlassPrefs.clear(context)
+            refreshWidgets(context)
+        }
+        Heading("Widget gallery · 12")
         gallery.forEach { spec ->
             Row(card.padding(horizontal = 14.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(spec.size, color = aqua, fontFamily = InterFont, fontSize = 12.sp,
@@ -72,7 +99,7 @@ internal fun LiquidStationStudio(
                         manager.isRequestPinAppWidgetSupported &&
                             manager.requestPinAppWidget(ComponentName(context, spec.provider), null, null)
                     }.getOrDefault(false)
-                    if (!pinned) Toast.makeText(context, "Long-press Home → Widgets → Liquid Station", Toast.LENGTH_LONG).show()
+                    if (!pinned) Toast.makeText(context, "Long-press Home â†’ Widgets â†’ Liquid Station", Toast.LENGTH_LONG).show()
                 }) { Text("Add to Home", fontFamily = InterFont, fontSize = 12.sp, color = aqua) }
             }
         }
@@ -90,13 +117,13 @@ internal fun LiquidStationStudio(
             onDispose { lifecycle.removeObserver(observer) }
         }
         var third by remember { mutableStateOf(slot3(context)) }
-        StudioAction("Control slot 3  ·  ${third.label}   ↻") {
+        StudioAction("Control slot 3  Â·  ${third.label}   â†»") {
             third = Slot3.entries[(third.ordinal + 1) % Slot3.entries.size]
             prefs.edit().putString("slot3", third.name).apply()
             FlutedControlCapsuleWidget().refresh(context)
         }
         var fourth by remember { mutableStateOf(slot(context)) }
-        StudioAction("Control slot 4  ·  ${fourth.label}   ↻") {
+        StudioAction("Control slot 4  Â·  ${fourth.label}   â†»") {
             fourth = Slot.entries[(fourth.ordinal + 1) % Slot.entries.size]
             prefs.edit().putString("slot4", fourth.name).apply()
             FlutedControlCapsuleWidget().refresh(context)
@@ -115,17 +142,18 @@ internal fun LiquidStationStudio(
         }
         StudioAction("Test Water Ripple") { LiquidRippleBus.emit(.5f, .65f) }
         Toggle("Launcher Mode", launcherEnabled, onLauncherToggle)
-        Toggle("Experimental Wallpaper Blur Zones", zones) {
-            zones = it
-            LiquidGlassPrefs.setZones(context, it)
+        Field("Streak label", habit) { habit = it.take(28) }
+        StudioAction("Save streak label") {
+            prefs.edit().putString("habit", habit.trim().ifEmpty { "Focus" }).apply()
+            LiquidStreakHeatmapWidget().refresh(context)
         }
-        Heading("Sun location · device time")
+        Heading("Sun location Â· device time")
         var label by rememberSaveable { mutableStateOf(prefs.getString("sun_label", "").orEmpty()) }
         var lat by rememberSaveable { mutableStateOf(prefs.getString("sun_lat", "").orEmpty()) }
         var lon by rememberSaveable { mutableStateOf(prefs.getString("sun_lon", "").orEmpty()) }
         Field("City", label) { label = it.take(28) }
-        Field("Latitude (−90 to 90)", lat) { lat = it }
-        Field("Longitude (−180 to 180)", lon) { lon = it }
+        Field("Latitude (âˆ’90 to 90)", lat) { lat = it }
+        Field("Longitude (âˆ’180 to 180)", lon) { lon = it }
         StudioAction("Save sun location") {
             val valid = lat.toDoubleOrNull()?.let { it in -90.0..90.0 } == true &&
                 lon.toDoubleOrNull()?.let { it in -180.0..180.0 } == true
@@ -133,10 +161,11 @@ internal fun LiquidStationStudio(
                 prefs.edit().putString("sun_lat", lat).putString("sun_lon", lon)
                     .putString("sun_label", label.trim()).apply()
                 FlutedSunTimesWidget().refresh(context)
+                FlutedHeroClockWidget().refresh(context)
             }
             Toast.makeText(context, if (valid) "Location saved" else "Check latitude and longitude", Toast.LENGTH_SHORT).show()
         }
-        Heading("World clocks · time zone IDs")
+        Heading("World clocks Â· time zone IDs")
         var cities by rememberSaveable {
             mutableStateOf(defaults.mapIndexed { i, default -> prefs.getString("zone_$i", default) ?: default })
         }

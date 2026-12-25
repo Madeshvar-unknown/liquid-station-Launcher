@@ -1,113 +1,49 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:id="@+id/widget_root"
-    android:background="@drawable/bg_fluted_card"
-    android:clipToOutline="true">
+    android:background="@drawable/glass_crystal"
+    android:clipToOutline="true"
+    android:id="@+id/widget_root">
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:src="@drawable/bg_flute_repeat"
-        android:scaleType="fitXY"
-        android:alpha="0.55"
-        android:layout_margin="1dp" />
-    <ImageView
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_flute_repeat"
+        android:visibility="gone"
+        android:alpha="0.32"
+        android:id="@+id/flutes" />
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/bg_glass_sheen" />
-    <ImageView
-        android:layout_width="match_parent"
-        android:layout_height="1.5dp"
-        android:scaleType="fitXY"
-        android:src="@drawable/glint"
-        android:layout_marginHorizontal="22dp"
-        android:layout_marginTop="1dp" />
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingHorizontal="12dp"
-        android:paddingVertical="9dp">
+        android:padding="12dp">
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="18dp"
-            android:gravity="center"
-            android:id="@+id/settings">
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center">
             <ImageView
-                android:layout_width="5dp"
-                android:layout_height="5dp"
-                android:src="@drawable/widget_dot_aqua"
-                android:id="@+id/charge_dot"
-                android:layout_marginEnd="4dp" />
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:scaleType="fitCenter"
+                android:contentDescription="Battery"
+                android:id="@+id/gauge"
+                android:layout_weight="1" />
             <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:id="@+id/battery_settings"
-                style="@style/WidgetInk"
-                android:textSize="10sp"
-                android:autoSizeMaxTextSize="10sp"
-                android:text="BATTERY  ↗"
-                android:letterSpacing="0.13" />
-        </LinearLayout>
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:id="@+id/charge"
-            style="@style/WidgetInk"
-            android:textSize="34sp"
-            android:autoSizeMaxTextSize="34sp"
-            android:text="90%"
-            android:textColor="#FAFCFF"
-            android:shadowColor="#8C000000"
-            android:shadowDy="2"
-            android:shadowRadius="8"
-            android:layout_weight="1"
-            android:fontFamily="sans-serif" />
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="9dp"
-            android:id="@+id/segments"
-            android:scaleType="fitXY" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="18dp"
-            android:id="@+id/status"
-            style="@style/WidgetInk"
-            android:textSize="10sp"
-            android:autoSizeMaxTextSize="10sp"
-            android:text="On battery · Tap to refresh"
-            android:textColor="#F0F8FF"
-            android:shadowColor="#B3000000"
-            android:shadowDy="2"
-            android:shadowRadius="10"
-            android:layout_marginTop="3dp"
-            android:maxLines="1" />
-        <ImageView
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginHorizontal="4dp"
-            android:layout_marginVertical="4dp"
-            android:background="#29FFFFFF" />
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="23dp"
-            android:gravity="center"
-            android:background="@drawable/bg_fluted_chip"
-            android:id="@+id/alarm_pill">
-            <ImageView
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:src="@drawable/ic_bell" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="21dp"
+                android:textSize="12sp"
+                android:autoSizeMaxTextSize="12sp"
+                android:background="@drawable/bg_well_content"
+                android:paddingHorizontal="4dp"
+                android:layout_margin="1dp"
+                android:text="Alarm"
                 android:id="@+id/alarm"
-                style="@style/WidgetInk"
-                android:textSize="11sp"
-                android:autoSizeMaxTextSize="11sp"
-                android:text="Sat 7:00 pm"
-                android:paddingHorizontal="4dp" />
+                style="@style/WidgetInk" />
         </LinearLayout>
-    </LinearLayout>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:id="@+id/calibrate" />
 </FrameLayout>

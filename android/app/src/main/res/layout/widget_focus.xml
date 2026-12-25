@@ -1,0 +1,97 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/glass_crystal"
+    android:clipToOutline="true"
+    android:id="@+id/widget_root">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_flute_repeat"
+        android:visibility="gone"
+        android:alpha="0.32"
+        android:id="@+id/flutes" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="10dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center">
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+                <Chronometer
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:textSize="38sp"
+                    android:autoSizeMaxTextSize="38sp"
+                    android:countDown="true"
+                    android:textFontWeight="600"
+                    android:text="25:00"
+                    android:id="@+id/timer"
+                    style="@style/WidgetInk" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:textSize="38sp"
+                    android:autoSizeMaxTextSize="38sp"
+                    android:textFontWeight="600"
+                    android:text="25:00"
+                    android:id="@+id/paused"
+                    style="@style/WidgetInk" />
+            </FrameLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="21dp"
+                android:orientation="horizontal"
+                android:gravity="center">
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:textSize="11sp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:background="@drawable/bg_well_content"
+                    android:paddingHorizontal="4dp"
+                    android:layout_margin="1dp"
+                    android:text="25m"
+                    android:id="@+id/preset"
+                    android:layout_weight="1"
+                    style="@style/WidgetInk" />
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:textSize="11sp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:background="@drawable/bg_well_content"
+                    android:paddingHorizontal="4dp"
+                    android:layout_margin="1dp"
+                    android:text="Start"
+                    android:id="@+id/toggle"
+                    android:layout_weight="1"
+                    style="@style/WidgetInk" />
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:textSize="11sp"
+                    android:autoSizeMaxTextSize="11sp"
+                    android:background="@drawable/bg_well_content"
+                    android:paddingHorizontal="4dp"
+                    android:layout_margin="1dp"
+                    android:text="Reset"
+                    android:id="@+id/reset"
+                    android:layout_weight="1"
+                    style="@style/WidgetInk" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:id="@+id/calibrate" />
+</FrameLayout>
