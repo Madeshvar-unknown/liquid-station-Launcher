@@ -1,0 +1,86 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/glass_crystal"
+    android:foreground="@drawable/press_glass"
+    android:clipToOutline="true"
+    android:id="@+id/widget_root">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_flute_repeat"
+        android:visibility="gone"
+        android:alpha="0.32"
+        android:id="@+id/flutes" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="7dp">
+        <LinearLayout
+            android:id="@+id/face_content"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="horizontal">
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1.35"
+                android:foregroundGravity="center">
+                <ImageView
+                    android:id="@+id/face_art"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitCenter" />
+                <ViewFlipper
+                    android:id="@+id/slosh"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:autoStart="false"
+                    android:visibility="gone"
+                    android:inAnimation="@anim/water_settle">
+                    <ImageView
+                        android:id="@+id/water_even"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="fitCenter" />
+                    <ImageView
+                        android:id="@+id/water_odd"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="fitCenter" />
+                </ViewFlipper>
+                <ImageView
+                    android:id="@+id/water_lens"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone"
+                    android:src="@drawable/water_lens"
+                    android:scaleType="fitCenter" />
+            </FrameLayout>
+            <LinearLayout
+                android:id="@+id/face_info"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/face_detail"
+                    style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="36dp"
+                    android:autoSizeMaxTextSize="14.4sp"
+                    android:textFontWeight="600"
+                    android:visibility="visible" />
+                <include layout="@layout/collection_actions" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:id="@+id/calibrate" />
+</FrameLayout>

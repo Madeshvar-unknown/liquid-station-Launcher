@@ -29,3 +29,5 @@
     public static **[] values();
     public static ** valueOf(java.lang.String);
 }
+
+-keep class com.liquidstation.widget.MaddyBotWidgetProvider { *; }

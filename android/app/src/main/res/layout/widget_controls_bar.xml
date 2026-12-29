@@ -15,7 +15,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="12dp">
+        android:padding="9dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -25,6 +25,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_well_idle"
+                android:foreground="@drawable/press_tile"
                 android:id="@+id/torch_tile"
                 android:layout_weight="1">
                 <LinearLayout
@@ -41,8 +42,8 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="14dp"
-                        android:textSize="10sp"
-                        android:autoSizeMaxTextSize="10sp"
+                        android:textSize="8.6sp"
+                        android:autoSizeMaxTextSize="8.6sp"
                         android:text="Torch"
                         android:id="@+id/torch"
                         style="@style/WidgetInk" />
@@ -64,6 +65,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_well_idle"
+                android:foreground="@drawable/press_tile"
                 android:id="@+id/sound_tile"
                 android:layout_weight="1">
                 <LinearLayout
@@ -80,8 +82,8 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="14dp"
-                        android:textSize="10sp"
-                        android:autoSizeMaxTextSize="10sp"
+                        android:textSize="8.6sp"
+                        android:autoSizeMaxTextSize="8.6sp"
                         android:text="Sound"
                         android:id="@+id/sound"
                         style="@style/WidgetInk" />
@@ -103,6 +105,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_well_idle"
+                android:foreground="@drawable/press_tile"
                 android:id="@+id/slot3_tile"
                 android:layout_weight="1">
                 <LinearLayout
@@ -119,8 +122,8 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="14dp"
-                        android:textSize="10sp"
-                        android:autoSizeMaxTextSize="10sp"
+                        android:textSize="8.6sp"
+                        android:autoSizeMaxTextSize="8.6sp"
                         android:text="DND"
                         android:id="@+id/slot3"
                         style="@style/WidgetInk" />
@@ -142,6 +145,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:background="@drawable/bg_well_idle"
+                android:foreground="@drawable/press_tile"
                 android:id="@+id/slot_tile"
                 android:layout_weight="1">
                 <LinearLayout
@@ -158,8 +162,8 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="14dp"
-                        android:textSize="10sp"
-                        android:autoSizeMaxTextSize="10sp"
+                        android:textSize="8.6sp"
+                        android:autoSizeMaxTextSize="8.6sp"
                         android:text="Media"
                         android:id="@+id/slot"
                         style="@style/WidgetInk" />

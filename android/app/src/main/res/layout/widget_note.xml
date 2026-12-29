@@ -1,0 +1,76 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/glass_crystal"
+    android:foreground="@drawable/press_glass"
+    android:clipToOutline="true"
+    android:id="@+id/widget_root">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_flute_repeat"
+        android:visibility="gone"
+        android:alpha="0.32"
+        android:id="@+id/flutes" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="7dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="29dp"
+                android:orientation="horizontal"
+                android:gravity="center">
+                <ImageView
+                    android:layout_width="29dp"
+                    android:layout_height="29dp"
+                    android:src="@drawable/tool_pen"
+                    android:contentDescription="Edit quick note"
+                    android:scaleType="fitCenter"
+                    android:padding="4dp"
+                    android:foreground="@drawable/press_tile" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:text="Note"
+                    android:textSize="11.2sp"
+                    android:autoSizeMaxTextSize="11.2sp"
+                    android:gravity="start|center_vertical"
+                    android:textFontWeight="600"
+                    android:layout_weight="1" />
+                <ImageView
+                    android:layout_width="29dp"
+                    android:layout_height="29dp"
+                    android:src="@drawable/tool_note"
+                    android:contentDescription="Open Notes"
+                    android:scaleType="fitCenter"
+                    android:padding="4dp"
+                    android:foreground="@drawable/press_tile"
+                    android:id="@+id/open_notes" />
+            </LinearLayout>
+            <TextView style="@style/WidgetInk"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:text="Tap to write…"
+                android:textSize="14.4sp"
+                android:autoSizeMaxTextSize="14.4sp"
+                android:maxLines="6"
+                android:gravity="start|center_vertical"
+                android:paddingHorizontal="6dp"
+                android:background="@drawable/bg_well_content"
+                android:id="@+id/note_text"
+                android:layout_weight="1" />
+        </LinearLayout>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:id="@+id/calibrate" />
+</FrameLayout>

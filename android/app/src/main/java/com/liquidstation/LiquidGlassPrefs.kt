@@ -23,8 +23,15 @@ object LiquidGlassPrefs {
 
     fun launcherModeEnabled(context: Context) = preferences(context).getBoolean(LAUNCHER_MODE_ENABLED, false)
 
+    // Crystal can never opt into the wallpaper frost pass, including after a restart.
+    fun allowsFrost(prefs: SharedPreferences) = when (prefs.getString("glass_style", "crystal")) {
+        "sakura", "smoked" -> true
+        else -> false
+    }
+
     fun glassEnabled(context: Context, slotIndex: Int): Boolean {
         val prefs = preferences(context)
+        if (!allowsFrost(prefs)) return false
         val id = prefs.getInt("glass_widget_$slotIndex", -1)
         return id > 0 && prefs.getBoolean("glass_enabled_$slotIndex", false) &&
             AppWidgetManager.getInstance(context).getAppWidgetInfo(id)?.provider?.packageName == context.packageName
@@ -52,7 +59,7 @@ object LiquidGlassPrefs {
 
     fun capture(context: Context, id: Int, bounds: Rect?): String {
         val prefs = preferences(context)
-        if (!prefs.getBoolean("calibrating", false)) return "Calibration inactive"
+        if (!allowsFrost(prefs) || !prefs.getBoolean("calibrating", false)) return "Calibration inactive"
         prefs.edit().putBoolean("calibrating", false).apply()
         if (bounds == null || bounds.isEmpty || !StationWallpaperService.firstPage)
             return "Page 1 or widget bounds unavailable. Blur left off."

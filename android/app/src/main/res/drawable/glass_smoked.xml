@@ -2,6 +2,12 @@
     <item>
         <shape>
             <corners android:radius="26dp" />
+            <gradient android:angle="270" android:startColor="#2806101D" android:centerColor="#5506101D" android:endColor="#3806101D" />
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <corners android:radius="26dp" />
             <gradient android:angle="315" android:startColor="#5E08101E" android:centerColor="#4F08101E" android:endColor="#4008101E" />
         </shape>
     </item>

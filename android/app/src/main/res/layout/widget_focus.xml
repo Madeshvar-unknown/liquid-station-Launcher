@@ -15,7 +15,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="10dp">
+        android:padding="7dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -28,8 +28,8 @@
                 <Chronometer
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:textSize="38sp"
-                    android:autoSizeMaxTextSize="38sp"
+                    android:textSize="28sp"
+                    android:autoSizeMaxTextSize="28sp"
                     android:countDown="true"
                     android:textFontWeight="600"
                     android:text="25:00"
@@ -38,8 +38,8 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:textSize="38sp"
-                    android:autoSizeMaxTextSize="38sp"
+                    android:textSize="28sp"
+                    android:autoSizeMaxTextSize="28sp"
                     android:textFontWeight="600"
                     android:text="25:00"
                     android:id="@+id/paused"
@@ -53,36 +53,39 @@
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:textSize="11sp"
-                    android:autoSizeMaxTextSize="11sp"
+                    android:textSize="9sp"
+                    android:autoSizeMaxTextSize="9sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
                     android:text="25m"
+                    android:foreground="@drawable/press_tile"
                     android:id="@+id/preset"
                     android:layout_weight="1"
                     style="@style/WidgetInk" />
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:textSize="11sp"
-                    android:autoSizeMaxTextSize="11sp"
+                    android:textSize="9sp"
+                    android:autoSizeMaxTextSize="9sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
                     android:text="Start"
+                    android:foreground="@drawable/press_tile"
                     android:id="@+id/toggle"
                     android:layout_weight="1"
                     style="@style/WidgetInk" />
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:textSize="11sp"
-                    android:autoSizeMaxTextSize="11sp"
+                    android:textSize="9sp"
+                    android:autoSizeMaxTextSize="9sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
                     android:text="Reset"
+                    android:foreground="@drawable/press_tile"
                     android:id="@+id/reset"
                     android:layout_weight="1"
                     style="@style/WidgetInk" />

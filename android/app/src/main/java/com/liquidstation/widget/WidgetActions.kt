@@ -21,14 +21,23 @@ import com.liquidstation.MainLauncherActivity
 import com.liquidstation.R
 
 internal enum class Tap(val broadcast: Boolean = false) {
+    MADDY_OPEN, MADDY_CYCLE(true), MADDY_SLEEP(true),
+    CLOCK, MUSIC, WEATHER, STORAGE, NOTES, EDIT_NOTE, STORY, FILES, RECORDER, CALCULATOR, SETTINGS,
+    NEWS_REFRESH(true), NEWS_NEXT(true),
     ALARMS, BATTERY, CALENDAR, STUDIO, WIFI, BLUETOOTH, ACCESS, WRITE_SETTINGS,
     CALENDAR_MODE(true), REFRESH(true), SUN(true), TORCH(true), SOUND(true), DND(true),
     MEDIA_MUTE(true), ROTATE(true), LOWER(true), RAISE(true), CHECK_IN(true),
-    TIMER(true), PRESET(true), RESET(true), FINISH(true), CALIBRATE(true)
+    TIMER(true), PRESET(true), RESET(true), FINISH(true), CALIBRATE(true),
+    FACE(true), LEFT(true), RIGHT(true)
 }
 
 internal fun RemoteViews.bind(context: Context, id: Int, view: Int, tap: Tap) {
-    val target = if (tap.broadcast) WidgetTapReceiver::class.java else WidgetActionActivity::class.java
+    if (id == android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) return
+    val target = when {
+        tap.broadcast -> WidgetTapReceiver::class.java
+        tap == Tap.EDIT_NOTE -> NoteActivity::class.java
+        else -> WidgetActionActivity::class.java
+    }
     val intent = Intent(context, target).setAction(tap.name).putExtra("widget", id)
     val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     setOnClickPendingIntent(
@@ -55,8 +64,34 @@ class WidgetActionActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         ripple(intent)
+        // Resolve only app destinations, never initialize the launcher's app/icon cache.
+        fun apps(vararg names: String) = names.mapNotNull { packageManager.getLaunchIntentForPackage(it) }
+        val clock by lazy { apps("com.coloros.alarmclock", "com.oplus.alarmclock", "com.google.android.deskclock", "com.android.deskclock") }
         val options = when (intent.action) {
-            Tap.ALARMS.name -> listOf(Intent(AlarmClock.ACTION_SHOW_ALARMS), Intent(AlarmClock.ACTION_SET_ALARM))
+            Tap.MADDY_OPEN.name -> {
+                val pkg = LiquidGlassPrefs.preferences(this).getString(Maddy.PACKAGE, "").orEmpty().trim()
+                val launch = if (pkg.isEmpty()) null else packageManager.getLaunchIntentForPackage(pkg)
+                listOfNotNull(launch, Intent(this, MainLauncherActivity::class.java))
+            }
+            Tap.CLOCK.name -> clock + Intent(AlarmClock.ACTION_SHOW_ALARMS)
+            Tap.MUSIC.name -> listOf(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC)) +
+                apps("com.meld.app", "com.google.android.apps.youtube.music", "com.spotify.music", "com.heytap.music", "com.oppo.music")
+            Tap.WEATHER.name -> apps("com.coloros.weather2", "com.oplus.weather", "com.heytap.weather",
+                "com.google.android.apps.weather") + Intent(this, MainLauncherActivity::class.java)
+            Tap.STORAGE.name -> listOf(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+            Tap.CALCULATOR.name -> listOf(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALCULATOR)) +
+                apps("com.coloros.calculator", "com.google.android.calculator", "com.android.calculator2")
+            Tap.RECORDER.name -> apps("com.coloros.soundrecorder", "com.oplus.soundrecorder",
+                "com.google.android.apps.recorder", "com.android.soundrecorder") +
+                Intent(android.provider.MediaStore.Audio.Media.RECORD_SOUND_ACTION)
+            Tap.FILES.name -> apps("com.coloros.filemanager", "com.oplus.filemanager", "com.google.android.apps.nbu.files",
+                "com.google.android.documentsui") + Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+            Tap.SETTINGS.name -> listOf(Intent(Settings.ACTION_SETTINGS))
+            Tap.NOTES.name -> apps("com.coloros.note", "com.oplus.note", "com.coloros.notes", "com.google.android.keep") +
+                Intent(this, NoteActivity::class.java)
+            Tap.STORY.name -> listOf(Intent(Intent.ACTION_VIEW, Headlines.link(this)))
+
+            Tap.ALARMS.name -> listOf(Intent(AlarmClock.ACTION_SHOW_ALARMS)) + clock
             Tap.BATTERY.name -> listOf(Intent(Intent.ACTION_POWER_USAGE_SUMMARY), Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))
             Tap.WIFI.name -> listOf(Intent(Settings.Panel.ACTION_WIFI), Intent(Settings.ACTION_WIFI_SETTINGS))
             Tap.BLUETOOTH.name -> listOf(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -66,9 +101,10 @@ class WidgetActionActivity : Activity() {
                 Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)
             )
             Tap.CALENDAR.name -> listOf(
-                Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").build()),
-                Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR)
-            )
+                Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_CALENDAR),
+                Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
+                    .appendPath(System.currentTimeMillis().toString()).build())
+            ) + apps("com.oplus.calendar", "com.google.android.calendar", "com.android.calendar", "com.coloros.calendar")
             else -> listOf(Intent(this, MainLauncherActivity::class.java))
         }
         val opened = options.any {
@@ -108,12 +144,20 @@ internal fun slot(context: Context) = Slot.entries.firstOrNull {
 
 class FlutedControlCapsuleWidget : StationWidget(R.layout.widget_controls) {
     override fun layoutFor(size: android.util.SizeF) =
-        if (size.width >= 212 && size.height < 108) R.layout.widget_controls_bar else R.layout.widget_controls
+        if (size.height < 108) R.layout.widget_controls_bar else R.layout.widget_controls
 
     override fun RemoteViews.render(context: Context, id: Int, size: android.util.SizeF, pixels: Int) {
         val prefs = LiquidGlassPrefs.preferences(context)
         val notifications = context.getSystemService(NotificationManager::class.java)
         val audio = context.getSystemService(AudioManager::class.java)
+
+        // A narrow single row has space for symbols only. Preserve the action names for TalkBack.
+        val symbolsOnly = size.height < 108 && (size.width < 190 || size.height < 58)
+        for (label in intArrayOf(R.id.torch, R.id.sound, R.id.slot3, R.id.slot)) show(label, !symbolsOnly)
+        setContentDescription(R.id.torch_tile, "Torch")
+        setContentDescription(R.id.sound_tile, "Sound mode")
+        setContentDescription(R.id.slot3_tile, slot3(context).label)
+        setContentDescription(R.id.slot_tile, slot(context).label)
 
         // Slot 1: Torch (real 1-tap toggle)
         bind(context, id, R.id.torch_tile, Tap.TORCH)
@@ -207,6 +251,12 @@ class WidgetTapReceiver : BroadcastReceiver() {
         val prefs = LiquidGlassPrefs.preferences(context)
         val notifications = context.getSystemService(NotificationManager::class.java)
         when (intent.action) {
+            Tap.MADDY_CYCLE.name -> Maddy.set(context, Pose.entries[(Maddy.pose(context).ordinal + 1) % Pose.entries.size])
+            Tap.MADDY_SLEEP.name -> Maddy.set(context, Pose.IDLE)
+            Tap.NEWS_NEXT.name -> Headlines.next(context)
+            Tap.NEWS_REFRESH.name -> Headlines.fetch(context, goAsync())
+            Tap.FACE.name, Tap.LEFT.name, Tap.RIGHT.name ->
+                collectionTap(context, id, Tap.valueOf(intent.action!!))
             Tap.CALIBRATE.name -> {
                 Toast.makeText(context, LiquidGlassPrefs.capture(context, id, intent.sourceBounds), Toast.LENGTH_SHORT).show()
                 refreshWidgets(context)

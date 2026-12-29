@@ -76,10 +76,15 @@ open class SolarArcWidget : StationWidget(R.layout.widget_sun) {
     override fun layoutFor(size: SizeF) = if (size.height < 100) R.layout.widget_sun_small else R.layout.widget_sun
 
     override fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
-        val day = solar(context)
+        val configured = solar(context)
+        val day = configured ?: if (id == android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID) {
+            // Illustrate the curve when the user has not configured an offline city yet.
+            SolarDay(ZonedDateTime.now(java.time.ZoneOffset.UTC).withHour(10), 0.0, 0.0)
+        } else null
         show(R.id.sun_pair, day != null)
         show(R.id.unset, day == null)
-        bind(context, id, R.id.widget_root, if (day == null) Tap.STUDIO else Tap.SUN)
+        bind(context, id, R.id.widget_root, if (day == null) Tap.STUDIO else Tap.WEATHER)
+        bind(context, id, R.id.next_event, Tap.SUN)
         if (day == null) return
         val small = size.height < 100
         val bitmap = surface(size.width - if (small) 85 else 20, size.height - if (small) 20 else 55, pixels, 360, 160)
@@ -87,7 +92,7 @@ open class SolarArcWidget : StationWidget(R.layout.widget_sun) {
         setImageViewBitmap(R.id.arc, bitmap)
         setTextViewText(R.id.rise, day.sunrise)
         setTextViewText(R.id.set, day.sunset)
-        setTextViewText(R.id.next_event, day.hint)
+        setTextViewText(R.id.next_event, if (configured == null) "Sample" else day.hint)
         setContentDescription(R.id.arc, day.nextLabel)
     }
 }

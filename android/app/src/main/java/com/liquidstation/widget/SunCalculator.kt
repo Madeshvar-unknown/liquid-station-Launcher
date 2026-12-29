@@ -22,7 +22,7 @@ internal object SunCalculator {
             .firstOrNull { it.isAfter(instant) }
     }
 
-    // NOAA fractional-year approximation. East longitudes positive, standard 90.833Â° zenith.
+    // NOAA fractional-year approximation. East longitudes positive, standard 90.833° zenith.
     fun event(date: LocalDate, lat: Double, lon: Double, rise: Boolean): Instant? {
         val (equation, dec) = parameters(date)
         val phi = Math.toRadians(lat)

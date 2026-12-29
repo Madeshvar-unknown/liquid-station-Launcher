@@ -1,0 +1,71 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:id="@+id/maddy_root"
+    android:padding="9dp"
+    android:background="@drawable/glass_crystal"
+    android:foreground="@drawable/press_glass">
+    <ViewFlipper
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:autoStart="true"
+        android:flipInterval="1200"
+        android:id="@+id/maddy_stage"
+        android:contentDescription="Cycle Maddy state"
+        android:layout_weight="1">
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/vec_maddy_idle_0"
+            android:scaleType="fitCenter" />
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/vec_maddy_idle_1"
+            android:scaleType="fitCenter" />
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/vec_maddy_idle_2"
+            android:scaleType="fitCenter" />
+        <ImageView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/vec_maddy_idle_3"
+            android:scaleType="fitCenter" />
+    </ViewFlipper>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="21dp"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:paddingHorizontal="5dp"
+        android:background="@drawable/maddy_pill">
+        <ImageView
+            android:layout_width="12dp"
+            android:layout_height="12dp"
+            android:src="@drawable/maddy_dot_idle"
+            android:scaleType="fitCenter" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:text="Sleeping"
+            android:textSize="9sp"
+            android:autoSizeMaxTextSize="9sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeTextType="uniform"
+            android:fontFamily="@font/inter_variable"
+            android:textFontWeight="500"
+            android:textColor="#FAFCFF"
+            android:shadowColor="#AA285575"
+            android:shadowRadius="5"
+            android:shadowDy="2"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:paddingStart="3dp"
+            android:id="@+id/maddy_status" />
+    </LinearLayout>
+</LinearLayout>

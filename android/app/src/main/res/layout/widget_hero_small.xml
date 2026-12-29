@@ -2,6 +2,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/glass_crystal"
+    android:foreground="@drawable/press_glass"
     android:clipToOutline="true"
     android:id="@+id/widget_root">
     <ImageView
@@ -15,7 +16,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="10dp">
+        android:padding="7dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -24,8 +25,8 @@
             <TextClock
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:textSize="44sp"
-                android:autoSizeMaxTextSize="44sp"
+                android:textSize="31sp"
+                android:autoSizeMaxTextSize="31sp"
                 android:textFontWeight="700"
                 android:textColor="#FAFCFF"
                 android:format12Hour="h:mm"
@@ -46,8 +47,8 @@
                 <TextClock
                     android:layout_width="wrap_content"
                     android:layout_height="16dp"
-                    android:textSize="11sp"
-                    android:autoSizeMaxTextSize="11sp"
+                    android:textSize="9sp"
+                    android:autoSizeMaxTextSize="9sp"
                     android:format12Hour="  EEE, d MMM"
                     android:format24Hour="  EEE, d MMM"
                     style="@style/WidgetInk" />

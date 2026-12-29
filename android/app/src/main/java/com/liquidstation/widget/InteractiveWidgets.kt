@@ -69,6 +69,7 @@ class LiquidFocusTimerWidget : StationWidget(R.layout.widget_focus) {
     }
 
     override fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
+        bind(context, id, R.id.widget_root, Tap.CLOCK)
         val focus = Focus(context, id)
         bind(context, id, R.id.toggle, Tap.TIMER)
         bind(context, id, R.id.reset, Tap.RESET)
@@ -130,6 +131,7 @@ class LiquidStreakHeatmapWidget : StationWidget(R.layout.widget_streak) {
 
 class LiquidMediaBarWidget : StationWidget(R.layout.widget_media) {
     override fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
+        bind(context, id, R.id.widget_root, Tap.MUSIC)
         bind(context, id, R.id.lower, Tap.LOWER)
         bind(context, id, R.id.raise, Tap.RAISE)
         bind(context, id, R.id.mute, Tap.MEDIA_MUTE)
@@ -138,7 +140,15 @@ class LiquidMediaBarWidget : StationWidget(R.layout.widget_media) {
         val max = audio.getStreamMaxVolume(stream).coerceAtLeast(1)
         val level = audio.getStreamVolume(stream)
         setImageViewResource(R.id.mute, if (audio.isStreamMute(stream)) R.drawable.ic_media_muted else R.drawable.ic_media)
-        val width = (size.width - 88).coerceAtLeast(8f)
+        val extra = if (android.os.Build.VERSION.SDK_INT >= 31) {
+            val grow = ((size.width - 144f) / 5f).coerceIn(0f, 22f)
+            val dp = android.util.TypedValue.COMPLEX_UNIT_DIP
+            setViewLayoutWidth(R.id.lower, 22f + grow, dp)
+            setViewLayoutWidth(R.id.raise, 22f + grow, dp)
+            setViewLayoutWidth(R.id.mute, 20f + grow, dp)
+            grow * 3
+        } else 0f
+        val width = (size.width - 88 - extra).coerceAtLeast(8f)
         val bitmap = surface(width, min(12f, width / 4), pixels, 280, 24)
         val c = Canvas(bitmap)
         val p = ink(context)

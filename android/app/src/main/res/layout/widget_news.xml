@@ -1,0 +1,110 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/glass_crystal"
+    android:foreground="@drawable/press_glass"
+    android:clipToOutline="true"
+    android:id="@+id/widget_root">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_flute_repeat"
+        android:visibility="gone"
+        android:alpha="0.32"
+        android:id="@+id/flutes" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="7dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="29dp"
+                android:orientation="horizontal"
+                android:gravity="center">
+                <ImageView
+                    android:layout_width="29dp"
+                    android:layout_height="29dp"
+                    android:src="@drawable/tool_news"
+                    android:contentDescription="World news"
+                    android:scaleType="fitCenter"
+                    android:padding="4dp"
+                    android:foreground="@drawable/press_tile" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:text="BBC News"
+                    android:textSize="10.4sp"
+                    android:autoSizeMaxTextSize="10.4sp"
+                    android:gravity="start|center_vertical"
+                    android:textFontWeight="600"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:text="Tap refresh"
+                    android:textSize="9sp"
+                    android:autoSizeMaxTextSize="9sp"
+                    android:id="@+id/news_position"
+                    android:layout_weight="1" />
+                <ImageView
+                    android:layout_width="29dp"
+                    android:layout_height="29dp"
+                    android:src="@drawable/tool_refresh"
+                    android:contentDescription="Load latest headlines"
+                    android:scaleType="fitCenter"
+                    android:padding="4dp"
+                    android:foreground="@drawable/press_tile"
+                    android:id="@+id/news_refresh" />
+            </LinearLayout>
+            <TextView style="@style/WidgetInk"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:text="Refresh to load world headlines"
+                android:textSize="15sp"
+                android:autoSizeMaxTextSize="15sp"
+                android:maxLines="4"
+                android:gravity="center_vertical|start"
+                android:paddingHorizontal="7dp"
+                android:background="@drawable/bg_well_content"
+                android:textFontWeight="600"
+                android:id="@+id/news_title"
+                android:layout_weight="1" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:orientation="horizontal"
+                android:gravity="center">
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:text="Manual updates"
+                    android:textSize="9sp"
+                    android:autoSizeMaxTextSize="9sp"
+                    android:gravity="center_vertical|start"
+                    android:paddingStart="7dp"
+                    android:id="@+id/news_stamp"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="66dp"
+                    android:layout_height="match_parent"
+                    android:text="Next  ›"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
+                    android:foreground="@drawable/press_tile"
+                    android:background="@drawable/bg_well_idle"
+                    android:id="@+id/news_next" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:id="@+id/calibrate" />
+</FrameLayout>

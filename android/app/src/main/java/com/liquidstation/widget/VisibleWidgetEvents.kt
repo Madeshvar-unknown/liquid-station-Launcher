@@ -29,7 +29,8 @@ internal class VisibleWidgetEvents(private val service: Context) : BroadcastRece
         fun placed(provider: Class<out StationWidget>) =
             manager.getAppWidgetIds(ComponentName(service, provider)).isNotEmpty()
         val battery = placed(FlutedBatteryAlarmWidget::class.java) || placed(FlutedHeroClockWidget::class.java)
-        val calendar = placed(FlutedCalendarDotsWidget::class.java) || placed(FlutedSunTimesWidget::class.java) ||
+        val calendar = placed(LiquidWeekWidget::class.java) || placed(LiquidMatrixDateWidget::class.java) || placed(LiquidLunaWidget::class.java) ||
+            placed(LiquidWaterWidget::class.java) || placed(FlutedCalendarDotsWidget::class.java) || placed(FlutedSunTimesWidget::class.java) ||
             placed(LiquidStreakHeatmapWidget::class.java) || placed(FlutedHeroClockWidget::class.java)
         val controls = placed(FlutedControlCapsuleWidget::class.java) || placed(LiquidMediaBarWidget::class.java)
         if (!battery && !calendar && !controls) return
@@ -53,6 +54,10 @@ internal class VisibleWidgetEvents(private val service: Context) : BroadcastRece
 
     private fun refreshDate() {
         date = LocalDate.now()
+        LiquidWeekWidget().refresh(service)
+        LiquidMatrixDateWidget().refresh(service)
+        LiquidLunaWidget().refresh(service)
+        LiquidWaterWidget().refresh(service)
         LiquidStreakHeatmapWidget().refresh(service)
         FlutedHeroClockWidget().refresh(service)
         FlutedCalendarDotsWidget().refresh(service)

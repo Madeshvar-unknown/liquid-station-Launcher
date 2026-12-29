@@ -6,7 +6,7 @@
     <string name="name_analog">Sakura Dial</string>
     <string name="desc_analog">Analog clock with hour and minute hands</string>
     <string name="name_calendar">Calendar Dots</string>
-    <string name="desc_calendar">Tap to switch between month and year</string>
+    <string name="desc_calendar">Tap the month label to switch views</string>
     <string name="name_world">World Clocks</string>
     <string name="desc_world">Local time and three cities</string>
     <string name="name_battery">Battery + Alarm</string>
@@ -27,14 +27,14 @@
         <item name="android:fontFamily">@font/inter_variable</item>
         <item name="android:fontFeatureSettings">tnum</item>
         <item name="android:includeFontPadding">false</item>
-        <item name="android:shadowColor">#8C000000</item>
+        <item name="android:shadowColor">#CD295B80</item>
         <item name="android:shadowDy">2</item>
-        <item name="android:shadowRadius">8</item>
+        <item name="android:shadowRadius">5</item>
         <item name="android:gravity">center</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
         <item name="android:autoSizeTextType">uniform</item>
-        <item name="android:autoSizeMinTextSize">7sp</item>
+        <item name="android:autoSizeMinTextSize">6sp</item>
         <item name="android:autoSizeStepGranularity">1sp</item>
     </style>
     <string name="name_focus">Focus Timer</string>
@@ -45,4 +45,26 @@
     <string name="desc_streak">Tap to check in today</string>
     <string name="name_media">Media Bar</string>
     <string name="desc_media">Adjust music volume</string>
+    <string name="name_bloom">Bloom</string>
+    <string name="desc_bloom">Tap to unfold another optical flower</string>
+    <string name="name_luna">Luna</string>
+    <string name="desc_luna">Estimated moon phase and illumination. Tap the label for the next phase.</string>
+    <string name="name_vinyl">Vinyl</string>
+    <string name="desc_vinyl">Previous, play or pause, and next for your current player</string>
+    <string name="name_matrix">Matrix Date</string>
+    <string name="desc_matrix">Tap the date for Calendar or the label for ISO week</string>
+    <string name="name_water">Waterline</string>
+    <string name="desc_water">Count glasses with plus and minus. Resets daily.</string>
+    <string name="name_vault">Vault</string>
+    <string name="desc_vault">Tap the dial for storage settings or the label to switch views</string>
+    <string name="name_note">Quick Note</string>
+    <string name="desc_note">Write on this widget or open your notes app</string>
+    <string name="name_desk">Pocket Desk</string>
+    <string name="desc_desk">Calculator, files, recorder and settings</string>
+    <string name="name_week">Week Ribbon</string>
+    <string name="desc_week">Seven days with today highlighted</string>
+    <string name="name_news">World Headlines</string>
+    <string name="desc_news">BBC News headlines. Connect only when you tap refresh.</string>
+    <string name="name_maddy">Maddy AI Bot</string>
+    <string name="desc_maddy">Animated Maddy AI companion that sleeps when idle and jumps when active.</string>
 </resources>

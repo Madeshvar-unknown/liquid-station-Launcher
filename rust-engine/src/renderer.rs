@@ -291,7 +291,7 @@ impl Renderer {
             self.time_frames += 1;
             if self.time_frames == 1 || self.time_frames == 20 {
                 android_log::info(&format!(
-                    "u_time shared by static/water/petals += dt.clamp(0,0.1) = {dt:.4}s (raw {delta:.4}s); rendered frame {}: {prev_time:.4}s -> {:.4}s; water flow A(+0.095,+0.045) B(+0.055,-0.072) caustics(+0.075,+0.030) UV/s",
+                    "u_time shared by static/water/petals += dt.clamp(0,0.1) = {dt:.4}s (raw {delta:.4}s); rendered frame {}: {prev_time:.4}s -> {:.4}s",
                     self.time_frames, self.time
                 ));
             }

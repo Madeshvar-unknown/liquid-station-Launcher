@@ -2,6 +2,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/glass_crystal"
+    android:foreground="@drawable/press_glass"
     android:clipToOutline="true"
     android:id="@+id/widget_root">
     <ImageView
@@ -15,7 +16,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="10dp">
+        android:padding="7dp">
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent">
@@ -39,8 +40,8 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:textSize="12sp"
-                        android:autoSizeMaxTextSize="12sp"
+                        android:textSize="9.8sp"
+                        android:autoSizeMaxTextSize="9.8sp"
                         android:text="↑ 06:33"
                         android:id="@+id/rise"
                         android:layout_weight="1"
@@ -48,8 +49,8 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:textSize="12sp"
-                        android:autoSizeMaxTextSize="12sp"
+                        android:textSize="9.8sp"
+                        android:autoSizeMaxTextSize="9.8sp"
                         android:text="↓ 18:03"
                         android:id="@+id/set"
                         android:layout_weight="1"
@@ -57,8 +58,8 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:textSize="10sp"
-                        android:autoSizeMaxTextSize="10sp"
+                        android:textSize="8.6sp"
+                        android:autoSizeMaxTextSize="8.6sp"
                         android:text="Today"
                         android:id="@+id/next_event"
                         android:layout_weight="1"
@@ -68,8 +69,8 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:textSize="13sp"
-                android:autoSizeMaxTextSize="13sp"
+                android:textSize="10.4sp"
+                android:autoSizeMaxTextSize="10.4sp"
                 android:visibility="gone"
                 android:text="Set city in Studio"
                 android:id="@+id/unset"

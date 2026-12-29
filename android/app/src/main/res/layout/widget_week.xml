@@ -1,0 +1,221 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/glass_crystal"
+    android:foreground="@drawable/press_glass"
+    android:clipToOutline="true"
+    android:id="@+id/widget_root">
+    <ImageView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="fitCenter"
+        android:background="@drawable/bg_flute_repeat"
+        android:visibility="gone"
+        android:alpha="0.32"
+        android:id="@+id/flutes" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="7dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="horizontal"
+            android:gravity="center">
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:layout_marginHorizontal="1dp"
+                android:background="@drawable/bg_well_idle"
+                android:id="@+id/week0"
+                android:layout_weight="1">
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="Mon"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
+                    android:id="@+id/day0"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="8"
+                    android:textSize="14.4sp"
+                    android:autoSizeMaxTextSize="14.4sp"
+                    android:textFontWeight="600"
+                    android:id="@+id/date0"
+                    android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:layout_marginHorizontal="1dp"
+                android:background="@drawable/bg_well_idle"
+                android:id="@+id/week1"
+                android:layout_weight="1">
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="Tue"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
+                    android:id="@+id/day1"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="9"
+                    android:textSize="14.4sp"
+                    android:autoSizeMaxTextSize="14.4sp"
+                    android:textFontWeight="600"
+                    android:id="@+id/date1"
+                    android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:layout_marginHorizontal="1dp"
+                android:background="@drawable/week_today"
+                android:id="@+id/week2"
+                android:layout_weight="1">
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="Wed"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
+                    android:id="@+id/day2"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="10"
+                    android:textSize="14.4sp"
+                    android:autoSizeMaxTextSize="14.4sp"
+                    android:textFontWeight="600"
+                    android:id="@+id/date2"
+                    android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:layout_marginHorizontal="1dp"
+                android:background="@drawable/bg_well_idle"
+                android:id="@+id/week3"
+                android:layout_weight="1">
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="Thu"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
+                    android:id="@+id/day3"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="11"
+                    android:textSize="14.4sp"
+                    android:autoSizeMaxTextSize="14.4sp"
+                    android:textFontWeight="600"
+                    android:id="@+id/date3"
+                    android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:layout_marginHorizontal="1dp"
+                android:background="@drawable/bg_well_idle"
+                android:id="@+id/week4"
+                android:layout_weight="1">
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="Fri"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
+                    android:id="@+id/day4"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="12"
+                    android:textSize="14.4sp"
+                    android:autoSizeMaxTextSize="14.4sp"
+                    android:textFontWeight="600"
+                    android:id="@+id/date4"
+                    android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:layout_marginHorizontal="1dp"
+                android:background="@drawable/bg_well_idle"
+                android:id="@+id/week5"
+                android:layout_weight="1">
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="Sat"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
+                    android:id="@+id/day5"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="13"
+                    android:textSize="14.4sp"
+                    android:autoSizeMaxTextSize="14.4sp"
+                    android:textFontWeight="600"
+                    android:id="@+id/date5"
+                    android:layout_weight="1" />
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:layout_marginHorizontal="1dp"
+                android:background="@drawable/bg_well_idle"
+                android:id="@+id/week6"
+                android:layout_weight="1">
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="Sun"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
+                    android:id="@+id/day6"
+                    android:layout_weight="1" />
+                <TextView style="@style/WidgetInk"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:text="14"
+                    android:textSize="14.4sp"
+                    android:autoSizeMaxTextSize="14.4sp"
+                    android:textFontWeight="600"
+                    android:id="@+id/date6"
+                    android:layout_weight="1" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        android:id="@+id/calibrate" />
+</FrameLayout>

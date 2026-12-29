@@ -2,6 +2,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/glass_crystal"
+    android:foreground="@drawable/press_glass"
     android:clipToOutline="true"
     android:id="@+id/widget_root">
     <ImageView
@@ -15,7 +16,7 @@
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="12dp">
+        android:padding="9dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -29,8 +30,8 @@
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="24dp"
-                    android:textSize="14sp"
-                    android:autoSizeMaxTextSize="14sp"
+                    android:textSize="11.2sp"
+                    android:autoSizeMaxTextSize="11.2sp"
                     android:text="Focus"
                     android:id="@+id/habit"
                     android:layout_weight="1"
@@ -38,8 +39,8 @@
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="24dp"
-                    android:textSize="13sp"
-                    android:autoSizeMaxTextSize="13sp"
+                    android:textSize="10.4sp"
+                    android:autoSizeMaxTextSize="10.4sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"

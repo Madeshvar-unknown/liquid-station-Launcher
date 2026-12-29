@@ -1,0 +1,20 @@
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:shareInterpolator="false">
+    <rotate android:fromDegrees="0" android:toDegrees="13"
+        android:pivotX="50%" android:pivotY="50%" android:startOffset="0"
+        android:duration="145" android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
+    <rotate android:fromDegrees="0" android:toDegrees="-21"
+        android:pivotX="50%" android:pivotY="50%" android:startOffset="145"
+        android:duration="260" android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
+    <rotate android:fromDegrees="0" android:toDegrees="12.5"
+        android:pivotX="50%" android:pivotY="50%" android:startOffset="405"
+        android:duration="245" android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
+    <rotate android:fromDegrees="0" android:toDegrees="-6.5"
+        android:pivotX="50%" android:pivotY="50%" android:startOffset="650"
+        android:duration="228" android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
+    <rotate android:fromDegrees="0" android:toDegrees="2.75"
+        android:pivotX="50%" android:pivotY="50%" android:startOffset="878"
+        android:duration="195" android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
+    <rotate android:fromDegrees="0" android:toDegrees="-0.75"
+        android:pivotX="50%" android:pivotY="50%" android:startOffset="1073"
+        android:duration="160" android:interpolator="@android:anim/accelerate_decelerate_interpolator" />
+</set>
