@@ -35,19 +35,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="Mon"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
                     android:id="@+id/day0"
-                    android:layout_weight="1" />
+                    android:layout_weight=".40"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView style="@style/WidgetInk"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="8"
-                    android:textSize="14.4sp"
-                    android:autoSizeMaxTextSize="14.4sp"
                     android:textFontWeight="600"
                     android:id="@+id/date0"
-                    android:layout_weight="1" />
+                    android:layout_weight=".60"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -62,19 +60,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="Tue"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
                     android:id="@+id/day1"
-                    android:layout_weight="1" />
+                    android:layout_weight=".40"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView style="@style/WidgetInk"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="9"
-                    android:textSize="14.4sp"
-                    android:autoSizeMaxTextSize="14.4sp"
                     android:textFontWeight="600"
                     android:id="@+id/date1"
-                    android:layout_weight="1" />
+                    android:layout_weight=".60"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -89,19 +85,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="Wed"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
                     android:id="@+id/day2"
-                    android:layout_weight="1" />
+                    android:layout_weight=".40"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView style="@style/WidgetInk"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="10"
-                    android:textSize="14.4sp"
-                    android:autoSizeMaxTextSize="14.4sp"
                     android:textFontWeight="600"
                     android:id="@+id/date2"
-                    android:layout_weight="1" />
+                    android:layout_weight=".60"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -116,19 +110,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="Thu"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
                     android:id="@+id/day3"
-                    android:layout_weight="1" />
+                    android:layout_weight=".40"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView style="@style/WidgetInk"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="11"
-                    android:textSize="14.4sp"
-                    android:autoSizeMaxTextSize="14.4sp"
                     android:textFontWeight="600"
                     android:id="@+id/date3"
-                    android:layout_weight="1" />
+                    android:layout_weight=".60"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -143,19 +135,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="Fri"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
                     android:id="@+id/day4"
-                    android:layout_weight="1" />
+                    android:layout_weight=".40"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView style="@style/WidgetInk"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="12"
-                    android:textSize="14.4sp"
-                    android:autoSizeMaxTextSize="14.4sp"
                     android:textFontWeight="600"
                     android:id="@+id/date4"
-                    android:layout_weight="1" />
+                    android:layout_weight=".60"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -170,19 +160,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="Sat"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
                     android:id="@+id/day5"
-                    android:layout_weight="1" />
+                    android:layout_weight=".40"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView style="@style/WidgetInk"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="13"
-                    android:textSize="14.4sp"
-                    android:autoSizeMaxTextSize="14.4sp"
                     android:textFontWeight="600"
                     android:id="@+id/date5"
-                    android:layout_weight="1" />
+                    android:layout_weight=".60"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -197,19 +185,17 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="Sun"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
                     android:id="@+id/day6"
-                    android:layout_weight="1" />
+                    android:layout_weight=".40"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView style="@style/WidgetInk"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:text="14"
-                    android:textSize="14.4sp"
-                    android:autoSizeMaxTextSize="14.4sp"
                     android:textFontWeight="600"
                     android:id="@+id/date6"
-                    android:layout_weight="1" />
+                    android:layout_weight=".60"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

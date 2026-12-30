@@ -108,7 +108,7 @@ class LiquidStreakHeatmapWidget : StationWidget(R.layout.widget_streak) {
         val count = if (today - prefs.getLong("last_day", -1) in 0L..1L) prefs.getInt("run", 0) else 0
         setTextViewText(R.id.habit, prefs.getString("habit", "Focus"))
         setTextViewText(R.id.streak, if (count == 1) "1 day" else "$count days")
-        val bitmap = surface(size.width - 24, size.height - 50, pixels)
+        val bitmap = surface(size.width - 18, artHeight(size.height, 9f), pixels)
         val c = Canvas(bitmap)
         val p = ink(context)
         val cols = if (size.width > size.height * 1.55f) 10 else 6

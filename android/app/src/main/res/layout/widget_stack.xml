@@ -25,23 +25,19 @@
             <TextClock
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:textSize="48sp"
-                android:autoSizeMaxTextSize="48sp"
                 android:textFontWeight="700"
                 android:format12Hour="hh"
                 android:format24Hour="HH"
                 android:layout_weight="1"
-                style="@style/WidgetInk" />
+                style="@style/WidgetInk.Large" />
             <TextClock
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:textSize="48sp"
-                android:autoSizeMaxTextSize="48sp"
                 android:textFontWeight="700"
                 android:format12Hour="mm"
                 android:format24Hour="mm"
                 android:layout_weight="1"
-                style="@style/WidgetInk" />
+                style="@style/WidgetInk.Large" />
         </LinearLayout>
     </FrameLayout>
     <FrameLayout

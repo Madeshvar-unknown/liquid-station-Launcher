@@ -27,7 +27,7 @@
                 android:layout_height="0dp"
                 android:orientation="horizontal"
                 android:gravity="center"
-                android:layout_weight="1">
+                android:layout_weight="0.88">
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
@@ -36,23 +36,20 @@
                     android:layout_weight="1">
                     <TextClock
                         android:layout_width="match_parent"
-                        android:layout_height="21dp"
-                        android:textSize="10.4sp"
-                        android:autoSizeMaxTextSize="10.4sp"
+                        android:layout_height="14dp"
                         android:format12Hour="EEE, d MMM"
                         android:format24Hour="EEE, d MMM"
-                        style="@style/WidgetInk" />
+                        style="@style/WidgetInk"
+                        android:layout_weight="0.14" />
                     <TextClock
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:textSize="42sp"
-                        android:autoSizeMaxTextSize="42sp"
                         android:textFontWeight="700"
                         android:textColor="#FAFCFF"
                         android:format12Hour="h:mm"
                         android:format24Hour="HH:mm"
-                        android:layout_weight="1"
-                        style="@style/WidgetInk" />
+                        android:layout_weight="0.86"
+                        style="@style/WidgetInk.Large" />
                 </LinearLayout>
                 <ImageView
                     android:layout_width="1dp"
@@ -60,28 +57,28 @@
                     android:scaleType="fitCenter"
                     android:background="#68FFFFFF" />
                 <LinearLayout
-                    android:layout_width="70dp"
+                    android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:orientation="vertical"
                     android:gravity="center"
-                    android:paddingStart="4dp">
+                    android:paddingStart="4dp"
+                    android:layout_weight="0.48">
                     <TextClock
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:textSize="10.4sp"
-                        android:autoSizeMaxTextSize="10.4sp"
                         android:format12Hour="a"
                         android:format24Hour="a"
-                        android:layout_weight="1"
+                        android:layout_weight="0.27"
                         style="@style/WidgetInk" />
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="22dp"
+                        android:layout_height="0dp"
                         android:orientation="horizontal"
                         android:gravity="center"
                         android:background="@drawable/bg_well_content"
                         android:foreground="@drawable/press_tile"
-                        android:id="@+id/charge_pill">
+                        android:id="@+id/charge_pill"
+                        android:layout_weight="0.36">
                         <ImageView
                             android:layout_width="6dp"
                             android:layout_height="6dp"
@@ -89,54 +86,50 @@
                             android:src="@drawable/widget_dot_aqua"
                             android:id="@+id/charge_dot" />
                         <TextView
-                            android:layout_width="52dp"
+                            android:layout_width="0dp"
                             android:layout_height="match_parent"
-                            android:textSize="10.4sp"
-                            android:autoSizeMaxTextSize="10.4sp"
                             android:text="68%"
                             android:id="@+id/charge"
-                            style="@style/WidgetInk" />
+                            style="@style/WidgetInk"
+                            android:layout_weight="1" />
                     </LinearLayout>
                     <TextView
                         android:layout_width="match_parent"
-                        android:layout_height="21dp"
-                        android:textSize="9.8sp"
-                        android:autoSizeMaxTextSize="9.8sp"
+                        android:layout_height="0dp"
                         android:background="@drawable/bg_well_content"
                         android:paddingHorizontal="4dp"
                         android:layout_margin="1dp"
                         android:text="Alarm"
                         android:foreground="@drawable/press_tile"
                         android:id="@+id/alarm"
-                        style="@style/WidgetInk" />
+                        style="@style/WidgetInk"
+                        android:layout_weight="0.37" />
                 </LinearLayout>
             </LinearLayout>
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="30dp"
+                android:layout_height="18dp"
                 android:orientation="horizontal"
                 android:gravity="center"
-                android:background="@drawable/bg_well_content">
+                android:background="@drawable/bg_well_content"
+                android:layout_weight="0.12">
                 <TextView
                     android:layout_width="0dp"
-                    android:layout_height="24dp"
-                    android:textSize="9sp"
-                    android:autoSizeMaxTextSize="9sp"
+                    android:layout_height="match_parent"
                     android:text="Day"
                     android:id="@+id/day"
                     android:layout_weight="1"
                     style="@style/WidgetInk" />
                 <ProgressBar style="?android:attr/progressBarStyleHorizontal"
-                    android:layout_width="64dp"
+                    android:layout_width="0dp"
                     android:layout_height="4dp"
                     android:progressTint="@color/aqua"
                     android:indeterminate="false"
-                    android:id="@+id/progress" />
+                    android:id="@+id/progress"
+                    android:layout_weight="0.65" />
                 <TextView
                     android:layout_width="0dp"
-                    android:layout_height="24dp"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
+                    android:layout_height="match_parent"
                     android:text="Sun"
                     android:foreground="@drawable/press_tile"
                     android:id="@+id/next_sun"

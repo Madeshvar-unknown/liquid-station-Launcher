@@ -40,19 +40,20 @@
                         android:orientation="vertical"
                         android:gravity="center">
                         <ImageView
-                            android:layout_width="17dp"
-                            android:layout_height="17dp"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
                             android:scaleType="fitCenter"
                             android:src="@drawable/ic_torch"
-                            android:id="@+id/torch_icon" />
+                            android:id="@+id/torch_icon"
+                            android:layout_weight="0.72" />
                         <TextView
                             android:layout_width="match_parent"
-                            android:layout_height="14dp"
-                            android:textSize="8.6sp"
-                            android:autoSizeMaxTextSize="8.6sp"
+                            android:layout_height="10dp"
                             android:text="Torch"
                             android:id="@+id/torch"
-                            style="@style/WidgetInk" />
+                            style="@style/WidgetInk"
+                            android:autoSizeMinTextSize="8sp"
+                            android:layout_weight="0.28" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="6dp"
@@ -80,19 +81,20 @@
                         android:orientation="vertical"
                         android:gravity="center">
                         <ImageView
-                            android:layout_width="17dp"
-                            android:layout_height="17dp"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
                             android:scaleType="fitCenter"
                             android:src="@drawable/widget_sound_normal"
-                            android:id="@+id/sound_icon" />
+                            android:id="@+id/sound_icon"
+                            android:layout_weight="0.72" />
                         <TextView
                             android:layout_width="match_parent"
-                            android:layout_height="14dp"
-                            android:textSize="8.6sp"
-                            android:autoSizeMaxTextSize="8.6sp"
+                            android:layout_height="10dp"
                             android:text="Sound"
                             android:id="@+id/sound"
-                            style="@style/WidgetInk" />
+                            style="@style/WidgetInk"
+                            android:autoSizeMinTextSize="8sp"
+                            android:layout_weight="0.28" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="6dp"
@@ -127,19 +129,20 @@
                         android:orientation="vertical"
                         android:gravity="center">
                         <ImageView
-                            android:layout_width="17dp"
-                            android:layout_height="17dp"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
                             android:scaleType="fitCenter"
                             android:src="@drawable/ic_dnd"
-                            android:id="@+id/slot3_icon" />
+                            android:id="@+id/slot3_icon"
+                            android:layout_weight="0.72" />
                         <TextView
                             android:layout_width="match_parent"
-                            android:layout_height="14dp"
-                            android:textSize="8.6sp"
-                            android:autoSizeMaxTextSize="8.6sp"
+                            android:layout_height="10dp"
                             android:text="DND"
                             android:id="@+id/slot3"
-                            style="@style/WidgetInk" />
+                            style="@style/WidgetInk"
+                            android:autoSizeMinTextSize="8sp"
+                            android:layout_weight="0.28" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="6dp"
@@ -167,19 +170,20 @@
                         android:orientation="vertical"
                         android:gravity="center">
                         <ImageView
-                            android:layout_width="17dp"
-                            android:layout_height="17dp"
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
                             android:scaleType="fitCenter"
                             android:src="@drawable/ic_media"
-                            android:id="@+id/slot_icon" />
+                            android:id="@+id/slot_icon"
+                            android:layout_weight="0.72" />
                         <TextView
                             android:layout_width="match_parent"
-                            android:layout_height="14dp"
-                            android:textSize="8.6sp"
-                            android:autoSizeMaxTextSize="8.6sp"
+                            android:layout_height="10dp"
                             android:text="Media"
                             android:id="@+id/slot"
-                            style="@style/WidgetInk" />
+                            style="@style/WidgetInk"
+                            android:autoSizeMinTextSize="8sp"
+                            android:layout_weight="0.28" />
                     </LinearLayout>
                     <ImageView
                         android:layout_width="6dp"

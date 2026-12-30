@@ -94,7 +94,7 @@ abstract class StationWidget(private val layout: Int) : AppWidgetProvider() {
     final override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) {
         if (manager.getAppWidgetInfo(id)?.provider != ComponentName(context, javaClass)) return
         LiquidGlassPrefs.forget(context, id)
-        manager.updateAppWidget(id, views(context, id, manager.getAppWidgetOptions(id)))
+        manager.updateAppWidget(id, views(context, id, options))
     }
 
     @Suppress("DEPRECATION")
@@ -149,6 +149,11 @@ abstract class StationWidget(private val layout: Int) : AppWidgetProvider() {
 
 internal fun RemoteViews.show(id: Int, visible: Boolean) =
     setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
+
+// Match the weighted art rows in the RemoteViews layouts. Labels reserve a small
+// base height and take a share of the remaining space when the host grows.
+internal fun artHeight(height: Float, padding: Float, reserved: Float = 16f, share: Float = .82f) =
+    ((height - 2 * padding - reserved) * share).coerceAtLeast(1f)
 
 // The host parcels every responsive variant together. Split 360,000 bytes across them.
 internal fun surface(w: Float, h: Float, pixels: Int, maxW: Int = 380, maxH: Int = 380): Bitmap {
@@ -241,7 +246,8 @@ class FlutedBatteryAlarmWidget : StationWidget(R.layout.widget_battery) {
             bind(context, id, R.id.health, Tap.BATTERY)
         }
         setTextViewText(R.id.alarm, b.alarm)
-        val side = min(if (wide) (size.width - 24) / 2 else size.width - 24, size.height - if (wide) 24 else 47)
+        val side = if (wide) min((size.width - 18) / 2, size.height - 18)
+            else min(size.width - 18, artHeight(size.height, 9f, reserved = 18f))
         val bitmap = surface(side, side, pixels, 280, 280)
         val c = Canvas(bitmap)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -260,7 +266,7 @@ class FlutedBatteryAlarmWidget : StationWidget(R.layout.widget_battery) {
         // Keep digits at display resolution even when the host scales the arc bitmap.
         setTextViewText(R.id.gauge_value, b.label)
         val textSize = side * if (b.level == 100) .225f else .28f
-        setTextViewTextSize(R.id.gauge_value, android.util.TypedValue.COMPLEX_UNIT_DIP, textSize.coerceIn(12f, 72f))
+        setTextViewTextSize(R.id.gauge_value, android.util.TypedValue.COMPLEX_UNIT_DIP, textSize.coerceIn(6f, 120f))
         p.color = color
         c.drawCircle(50f, 88f, 4f, p)
         setContentDescription(R.id.gauge_value, "${b.label} · ${if (b.charging) "Charging" else "On battery"} · ${b.temp}")
@@ -279,7 +285,7 @@ class FlutedCalendarDotsWidget : StationWidget(R.layout.widget_calendar) {
         val month = date.month.getDisplayName(TextStyle.FULL, Locale.getDefault()).uppercase()
         setTextViewText(R.id.mode, if (year) "YEAR · ${date.year}" else month)
         setTextViewText(R.id.today, if (year) percent else date.dayOfMonth.toString())
-        val bitmap = surface(size.width - 24, size.height - 48, pixels)
+        val bitmap = surface(size.width - 18, artHeight(size.height, 9f), pixels)
         val c = Canvas(bitmap)
         val p = ink(context)
         val w = bitmap.width.toFloat()

@@ -30,26 +30,25 @@
                 android:layout_weight="1">
                 <TextView
                     android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
+                    android:layout_height="0dp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
                     android:text="LOCAL"
                     android:id="@+id/city0"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp"
+                    android:layout_weight="0.38" />
                 <TextClock
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:textFontWeight="600"
-                    android:textSize="15sp"
-                    android:autoSizeMaxTextSize="15sp"
                     android:format12Hour="h:mm a"
                     android:format24Hour="HH:mm"
                     android:id="@+id/time0"
-                    android:layout_weight="1"
-                    style="@style/WidgetInk" />
+                    android:layout_weight="0.62"
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -59,26 +58,25 @@
                 android:layout_weight="1">
                 <TextView
                     android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
+                    android:layout_height="0dp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
                     android:text="LON"
                     android:id="@+id/city1"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp"
+                    android:layout_weight="0.38" />
                 <TextClock
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:textFontWeight="600"
-                    android:textSize="15sp"
-                    android:autoSizeMaxTextSize="15sp"
                     android:format12Hour="h:mm a"
                     android:format24Hour="HH:mm"
                     android:id="@+id/time1"
-                    android:layout_weight="1"
-                    style="@style/WidgetInk" />
+                    android:layout_weight="0.62"
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -88,26 +86,25 @@
                 android:layout_weight="1">
                 <TextView
                     android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
+                    android:layout_height="0dp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
                     android:text="NYC"
                     android:id="@+id/city2"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp"
+                    android:layout_weight="0.38" />
                 <TextClock
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:textFontWeight="600"
-                    android:textSize="15sp"
-                    android:autoSizeMaxTextSize="15sp"
                     android:format12Hour="h:mm a"
                     android:format24Hour="HH:mm"
                     android:id="@+id/time2"
-                    android:layout_weight="1"
-                    style="@style/WidgetInk" />
+                    android:layout_weight="0.62"
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="0dp"
@@ -117,26 +114,25 @@
                 android:layout_weight="1">
                 <TextView
                     android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
+                    android:layout_height="0dp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
                     android:text="TYO"
                     android:id="@+id/city3"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp"
+                    android:layout_weight="0.38" />
                 <TextClock
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:textFontWeight="600"
-                    android:textSize="15sp"
-                    android:autoSizeMaxTextSize="15sp"
                     android:format12Hour="h:mm a"
                     android:format24Hour="HH:mm"
                     android:id="@+id/time3"
-                    android:layout_weight="1"
-                    style="@style/WidgetInk" />
+                    android:layout_weight="0.62"
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

@@ -24,12 +24,13 @@
             android:gravity="center">
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="29dp"
+                android:layout_height="12dp"
                 android:orientation="horizontal"
-                android:gravity="center">
+                android:gravity="center"
+                android:layout_weight="0.12">
                 <ImageView
-                    android:layout_width="29dp"
-                    android:layout_height="29dp"
+                    android:layout_width="24dp"
+                    android:layout_height="match_parent"
                     android:src="@drawable/tool_news"
                     android:contentDescription="World news"
                     android:scaleType="fitCenter"
@@ -39,22 +40,18 @@
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:text="BBC News"
-                    android:textSize="10.4sp"
-                    android:autoSizeMaxTextSize="10.4sp"
                     android:gravity="start|center_vertical"
                     android:textFontWeight="600"
-                    android:layout_weight="1" />
+                    android:layout_weight="1.4" />
                 <TextView style="@style/WidgetInk"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:text="Tap refresh"
-                    android:textSize="9sp"
-                    android:autoSizeMaxTextSize="9sp"
                     android:id="@+id/news_position"
                     android:layout_weight="1" />
                 <ImageView
-                    android:layout_width="29dp"
-                    android:layout_height="29dp"
+                    android:layout_width="24dp"
+                    android:layout_height="match_parent"
                     android:src="@drawable/tool_refresh"
                     android:contentDescription="Load latest headlines"
                     android:scaleType="fitCenter"
@@ -62,43 +59,39 @@
                     android:foreground="@drawable/press_tile"
                     android:id="@+id/news_refresh" />
             </LinearLayout>
-            <TextView style="@style/WidgetInk"
+            <TextView style="@style/WidgetInk.Body"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:text="Refresh to load world headlines"
-                android:textSize="15sp"
-                android:autoSizeMaxTextSize="15sp"
-                android:maxLines="4"
+                android:maxLines="12"
                 android:gravity="center_vertical|start"
                 android:paddingHorizontal="7dp"
                 android:background="@drawable/bg_well_content"
                 android:textFontWeight="600"
                 android:id="@+id/news_title"
-                android:layout_weight="1" />
+                android:layout_weight="0.78" />
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="24dp"
+                android:layout_height="12dp"
                 android:orientation="horizontal"
-                android:gravity="center">
+                android:gravity="center"
+                android:layout_weight="0.1">
                 <TextView style="@style/WidgetInk"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:text="Manual updates"
-                    android:textSize="9sp"
-                    android:autoSizeMaxTextSize="9sp"
                     android:gravity="center_vertical|start"
                     android:paddingStart="7dp"
                     android:id="@+id/news_stamp"
-                    android:layout_weight="1" />
+                    android:layout_weight="1.35" />
                 <TextView style="@style/WidgetInk"
-                    android:layout_width="66dp"
+                    android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:text="Next  ›"
-                    android:textSize="9.8sp"
-                    android:autoSizeMaxTextSize="9.8sp"
                     android:foreground="@drawable/press_tile"
                     android:background="@drawable/bg_well_idle"
-                    android:id="@+id/news_next" />
+                    android:id="@+id/news_next"
+                    android:layout_weight="0.65" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

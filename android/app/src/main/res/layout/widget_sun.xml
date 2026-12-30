@@ -31,17 +31,16 @@
                     android:layout_height="0dp"
                     android:scaleType="fitCenter"
                     android:id="@+id/arc"
-                    android:layout_weight="1" />
+                    android:layout_weight="0.65" />
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="21dp"
+                    android:layout_height="14dp"
                     android:orientation="horizontal"
-                    android:gravity="center">
+                    android:gravity="center"
+                    android:layout_weight="0.23">
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
-                        android:textSize="11.2sp"
-                        android:autoSizeMaxTextSize="11.2sp"
                         android:background="@drawable/bg_well_content"
                         android:paddingHorizontal="4dp"
                         android:layout_margin="1dp"
@@ -52,8 +51,6 @@
                     <TextView
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
-                        android:textSize="11.2sp"
-                        android:autoSizeMaxTextSize="11.2sp"
                         android:background="@drawable/bg_well_content"
                         android:paddingHorizontal="4dp"
                         android:layout_margin="1dp"
@@ -64,18 +61,15 @@
                 </LinearLayout>
                 <TextView
                     android:layout_width="match_parent"
-                    android:layout_height="14dp"
-                    android:textSize="8.6sp"
-                    android:autoSizeMaxTextSize="8.6sp"
+                    android:layout_height="10dp"
                     android:text="Today"
                     android:id="@+id/next_event"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk"
+                    android:layout_weight="0.12" />
             </LinearLayout>
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:textSize="10.4sp"
-                android:autoSizeMaxTextSize="10.4sp"
                 android:visibility="gone"
                 android:text="Set city in Studio"
                 android:id="@+id/unset"

@@ -63,8 +63,8 @@ abstract class CollectionWidget : StationWidget(R.layout.widget_collection) {
         val bloom = this@CollectionWidget is LiquidBloomWidget
         val vinyl = this@CollectionWidget is LiquidVinylWidget
         val water = this@CollectionWidget is LiquidWaterWidget
-        val w = (size.width - 20) * if (wide) 1.35f / 2.35f else 1f
-        val h = size.height - 20 - if (wide || bloom) 0 else 32
+        val w = (size.width - 14) * if (wide) 1.35f / 2.35f else 1f
+        val h = if (wide || bloom) size.height - 14 else artHeight(size.height, 7f)
         val bitmap = surface(w, h, pixels)
         FaceArt(context, bitmap).apply(model.draw)
         // Animate inside the launcher once. No delayed callbacks, frame broadcasts or extra bitmaps.

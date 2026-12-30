@@ -70,10 +70,10 @@
                     android:id="@+id/face_detail"
                     style="@style/WidgetInk"
                     android:layout_width="match_parent"
-                    android:layout_height="36dp"
-                    android:autoSizeMaxTextSize="14.4sp"
+                    android:layout_height="0dp"
                     android:textFontWeight="600"
-                    android:visibility="visible" />
+                    android:visibility="visible"
+                    android:layout_weight="1" />
                 <include layout="@layout/collection_actions" />
             </LinearLayout>
         </LinearLayout>

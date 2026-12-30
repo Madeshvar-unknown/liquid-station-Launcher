@@ -24,71 +24,65 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="1">
+                android:layout_weight="0.8">
                 <Chronometer
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:textSize="28sp"
-                    android:autoSizeMaxTextSize="28sp"
                     android:countDown="true"
                     android:textFontWeight="600"
                     android:text="25:00"
                     android:id="@+id/timer"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk.Large" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:textSize="28sp"
-                    android:autoSizeMaxTextSize="28sp"
                     android:textFontWeight="600"
                     android:text="25:00"
                     android:id="@+id/paused"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk.Large" />
             </FrameLayout>
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="21dp"
+                android:layout_height="13dp"
                 android:orientation="horizontal"
-                android:gravity="center">
+                android:gravity="center"
+                android:layout_weight="0.2">
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:textSize="9sp"
-                    android:autoSizeMaxTextSize="9sp"
                     android:background="@drawable/bg_well_content"
-                    android:paddingHorizontal="4dp"
+                    android:paddingHorizontal="2dp"
                     android:layout_margin="1dp"
                     android:text="25m"
                     android:foreground="@drawable/press_tile"
                     android:id="@+id/preset"
                     android:layout_weight="1"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:textSize="9sp"
-                    android:autoSizeMaxTextSize="9sp"
                     android:background="@drawable/bg_well_content"
-                    android:paddingHorizontal="4dp"
+                    android:paddingHorizontal="2dp"
                     android:layout_margin="1dp"
                     android:text="Start"
                     android:foreground="@drawable/press_tile"
                     android:id="@+id/toggle"
                     android:layout_weight="1"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp" />
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:textSize="9sp"
-                    android:autoSizeMaxTextSize="9sp"
                     android:background="@drawable/bg_well_content"
-                    android:paddingHorizontal="4dp"
+                    android:paddingHorizontal="2dp"
                     android:layout_margin="1dp"
                     android:text="Reset"
                     android:foreground="@drawable/press_tile"
                     android:id="@+id/reset"
                     android:layout_weight="1"
-                    style="@style/WidgetInk" />
+                    style="@style/WidgetInk"
+                    android:autoSizeMinTextSize="8sp" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
