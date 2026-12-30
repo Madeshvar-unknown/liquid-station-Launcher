@@ -5,6 +5,7 @@ uniform highp vec2 u_viewport;
 uniform highp vec2 u_ripple_origin;
 uniform highp float u_ripple_t;
 uniform highp vec2 crop;
+uniform highp float scroll;
 
 // All distances and gradients are in screen pixels, including the corner arcs.
 float sdRoundBox(vec2 p, vec2 halfSize, float radius, out vec2 normal) {
@@ -34,7 +35,10 @@ void main() {
     float unit = min(u_viewport.x, u_viewport.y);
     vec2 sampleUV = uv;
     mediump float highlight = 0.0;
-    if (u_ripple_t > 0.0) {
+    // Keep the glass tap effect on land. Water taps already disturb the surface.
+    vec2 origin = 0.5 + (u_ripple_origin - 0.5) * crop;
+    origin.x += (scroll - 0.5) * 0.024;
+    if (u_ripple_t > 0.0 && origin.y <= shorelineY(origin.x)) {
         vec2 delta = pixel - u_ripple_origin * u_viewport;
         float distancePx = length(delta);
         float t = u_ripple_t;

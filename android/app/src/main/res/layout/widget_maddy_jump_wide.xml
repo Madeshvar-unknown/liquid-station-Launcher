@@ -49,8 +49,12 @@
         android:layout_weight="1">
         <TextView
             android:layout_width="match_parent"
-            android:layout_height="10dp"
+            android:layout_height="14dp"
             android:text="MADDY AI"
+            android:textSize="8.6sp"
+            android:autoSizeMaxTextSize="8.6sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeTextType="uniform"
             android:fontFamily="@font/inter_variable"
             android:textFontWeight="500"
             android:textColor="#B8DCF0FF"
@@ -61,13 +65,15 @@
             android:maxLines="1"
             android:ellipsize="end"
             android:gravity="center"
-            android:letterSpacing="0.18"
-            style="@style/WidgetInk"
-            android:layout_weight="0.1" />
+            android:letterSpacing="0.18" />
         <TextView
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:text="On it!"
+            android:textSize="15.2sp"
+            android:autoSizeMaxTextSize="15.2sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeTextType="uniform"
             android:fontFamily="@font/inter_variable"
             android:textFontWeight="600"
             android:textColor="#FAFCFF"
@@ -79,26 +85,27 @@
             android:ellipsize="end"
             android:gravity="center"
             android:id="@+id/maddy_headline"
-            android:layout_weight="0.45"
-            style="@style/WidgetInk.Body"
-            android:autoSizeMinTextSize="10sp" />
+            android:layout_weight="1" />
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="14dp"
+            android:layout_height="21dp"
             android:orientation="horizontal"
             android:gravity="center"
             android:paddingHorizontal="5dp"
-            android:background="@drawable/maddy_pill"
-            android:layout_weight="0.2">
+            android:background="@drawable/maddy_pill">
             <ImageView
                 android:layout_width="12dp"
                 android:layout_height="12dp"
                 android:src="@drawable/maddy_dot_jump"
                 android:scaleType="fitCenter" />
             <TextView
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:text="Working"
+                android:textSize="9sp"
+                android:autoSizeMaxTextSize="9sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="@font/inter_variable"
                 android:textFontWeight="500"
                 android:textColor="#FAFCFF"
@@ -110,20 +117,21 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:paddingStart="3dp"
-                android:id="@+id/maddy_status"
-                style="@style/WidgetInk"
-                android:layout_weight="1" />
+                android:id="@+id/maddy_status" />
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="16dp"
+            android:layout_height="29dp"
             android:orientation="horizontal"
-            android:layout_marginTop="4dp"
-            android:layout_weight="0.25">
+            android:layout_marginTop="4dp">
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:text="Sleep"
+                android:textSize="9sp"
+                android:autoSizeMaxTextSize="9sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="@font/inter_variable"
                 android:textFontWeight="500"
                 android:textColor="#FAFCFF"
@@ -138,12 +146,15 @@
                 android:background="@drawable/bg_well_idle"
                 android:foreground="@drawable/press_tile"
                 android:id="@+id/maddy_toggle"
-                android:layout_weight="1"
-                style="@style/WidgetInk" />
+                android:layout_weight="1" />
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:text="Open"
+                android:textSize="9sp"
+                android:autoSizeMaxTextSize="9sp"
+                android:autoSizeMinTextSize="8sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="@font/inter_variable"
                 android:textFontWeight="500"
                 android:textColor="#FAFCFF"
@@ -158,8 +169,7 @@
                 android:background="@drawable/bg_well_idle"
                 android:foreground="@drawable/press_tile"
                 android:id="@+id/maddy_open"
-                android:layout_weight="1"
-                style="@style/WidgetInk" />
+                android:layout_weight="1" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

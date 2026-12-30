@@ -25,18 +25,19 @@
             <TextClock
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
+                android:textSize="26sp"
+                android:autoSizeMaxTextSize="26sp"
                 android:textFontWeight="700"
                 android:textColor="#FAFCFF"
                 android:format12Hour="h:mm"
                 android:format24Hour="HH:mm"
-                android:layout_weight="0.83"
-                style="@style/WidgetInk.Large" />
+                android:layout_weight="1"
+                style="@style/WidgetInk" />
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="12dp"
+                android:layout_height="16dp"
                 android:orientation="horizontal"
-                android:gravity="center"
-                android:layout_weight="0.17">
+                android:gravity="center">
                 <ImageView
                     android:layout_width="6dp"
                     android:layout_height="6dp"
@@ -45,11 +46,13 @@
                     android:id="@+id/charge_dot" />
                 <TextClock
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:layout_height="16dp"
+                    android:textSize="11sp"
+                    android:autoSizeMaxTextSize="11sp"
                     android:format12Hour="  EEE, d MMM"
                     android:format24Hour="  EEE, d MMM"
-                    style="@style/WidgetInk"
-                    android:layout_weight="1" />
+                    style="@style/WidgetInk" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

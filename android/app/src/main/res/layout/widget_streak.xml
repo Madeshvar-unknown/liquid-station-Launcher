@@ -24,20 +24,23 @@
             android:gravity="center">
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="16dp"
+                android:layout_height="26dp"
                 android:orientation="horizontal"
-                android:gravity="center"
-                android:layout_weight="0.18">
+                android:gravity="center">
                 <TextView
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="24dp"
+                    android:textSize="11.2sp"
+                    android:autoSizeMaxTextSize="11.2sp"
                     android:text="Focus"
                     android:id="@+id/habit"
                     android:layout_weight="1"
                     style="@style/WidgetInk" />
                 <TextView
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="24dp"
+                    android:textSize="10.4sp"
+                    android:autoSizeMaxTextSize="10.4sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
@@ -52,7 +55,7 @@
                 android:scaleType="fitCenter"
                 android:background="@drawable/bg_well_grid"
                 android:id="@+id/matrix"
-                android:layout_weight="0.82" />
+                android:layout_weight="1" />
         </LinearLayout>
     </FrameLayout>
     <FrameLayout

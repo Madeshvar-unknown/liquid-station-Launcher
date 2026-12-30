@@ -34,21 +34,8 @@
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
         <item name="android:autoSizeTextType">uniform</item>
-        <item name="android:textSize">14sp</item>
-        <item name="android:autoSizeMinTextSize">9sp</item>
-        <item name="android:autoSizeMaxTextSize">32sp</item>
+        <item name="android:autoSizeMinTextSize">6sp</item>
         <item name="android:autoSizeStepGranularity">1sp</item>
-    </style>
-    <!-- A generous ceiling lets the host pick the largest size that fits each measured view. -->
-    <style name="WidgetInk.Large" parent="WidgetInk">
-        <item name="android:textSize">42sp</item>
-        <item name="android:autoSizeMaxTextSize">120sp</item>
-    </style>
-    <style name="WidgetInk.Body" parent="WidgetInk">
-        <item name="android:textSize">20sp</item>
-        <item name="android:autoSizeMinTextSize">11sp</item>
-        <item name="android:autoSizeMaxTextSize">44sp</item>
-        <item name="android:maxLines">20</item>
     </style>
     <string name="name_focus">Focus Timer</string>
     <string name="desc_focus">Focus, deep work and breaks</string>

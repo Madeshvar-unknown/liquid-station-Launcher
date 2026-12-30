@@ -56,6 +56,8 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
@@ -66,6 +68,8 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
@@ -76,6 +80,8 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
@@ -86,15 +92,16 @@
                     style="@style/WidgetInk" />
                 <TextView
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
+                    android:layout_height="21dp"
+                    android:textSize="9.8sp"
+                    android:autoSizeMaxTextSize="9.8sp"
                     android:background="@drawable/bg_well_content"
                     android:paddingHorizontal="4dp"
                     android:layout_margin="1dp"
                     android:text="Alarm"
                     android:foreground="@drawable/press_tile"
                     android:id="@+id/alarm"
-                    style="@style/WidgetInk"
-                    android:layout_weight="1" />
+                    style="@style/WidgetInk" />
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>

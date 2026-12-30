@@ -112,6 +112,14 @@ unsafe fn make_texture(unit: u32, wrap: u32) -> u32 {
     texture
 }
 
+// The wave origins stay in artwork coordinates as the launcher scrolls.
+#[derive(Clone, Copy)]
+struct Splash {
+    origin: [f32; 2],
+    start: Instant,
+    strength: f32,
+}
+
 pub struct Renderer {
     display: *mut c_void,
     surface: *mut c_void,
@@ -123,6 +131,12 @@ pub struct Renderer {
     ripple_origin: i32,
     ripple_t: i32,
     ripple_start: Option<Instant>,
+    viewport_size: [f32; 2],
+    crop: [f32; 2],
+    scroll: f32,
+    splash_count: i32,
+    splash_data: i32,
+    splashes: [Option<Splash>; 4],
     petals: u32,
     station_tex: u32,
     water_tex: u32,
@@ -216,7 +230,7 @@ impl Renderer {
         );
 
         const EGL_DRAW: i32 = 0x3059;
-        let renderer = Self {
+        let mut renderer = Self {
             display: eglGetCurrentDisplay(),
             surface: eglGetCurrentSurface(EGL_DRAW),
             static_prog,
@@ -227,6 +241,12 @@ impl Renderer {
             ripple_origin: loc(static_prog, c"u_ripple_origin"),
             ripple_t: loc(static_prog, c"u_ripple_t"),
             ripple_start: None,
+            viewport_size: [1.0; 2],
+            crop: [1.0; 2],
+            scroll: 0.5,
+            splash_count: loc(static_prog, c"u_splash_count"),
+            splash_data: loc(static_prog, c"u_splashes[0]"),
+            splashes: [None; 4],
             petals,
             station_tex,
             water_tex,
@@ -247,14 +267,16 @@ impl Renderer {
         Ok(renderer)
     }
 
-    pub unsafe fn resize(&self, width: i32, height: i32) {
+    pub unsafe fn resize(&mut self, width: i32, height: i32) {
         gl::Viewport(0, 0, width, height);
         let (w, h) = (width as f32, height as f32);
+        self.viewport_size = [w, h];
         let ratio = w / h / self.aspect;
         let x = ratio.min(0.976);
         gl::UseProgram(self.static_prog);
         gl::Uniform2f(self.viewport, w, h);
-        gl::Uniform2f(self.s_crop, x, x / ratio);
+        self.crop = [x, x / ratio];
+        gl::Uniform2f(self.s_crop, self.crop[0], self.crop[1]);
         gl::UseProgram(self.petals);
         gl::Uniform2f(self.petal_viewport, w, h);
     }
@@ -271,9 +293,43 @@ impl Renderer {
         }
     }
 
+    fn splash(&mut self, x: f32, y: f32, now: Instant, dragging: bool) {
+        // Match background.vert's screen-to-art transform with Android's top-left origin.
+        let u = 0.5 + (x - 0.5) * self.crop[0] + (self.scroll - 0.5) * 0.024;
+        let v = 0.5 + (y - 0.5) * self.crop[1];
+        if !(0.0..=1.0).contains(&u) || !(0.54..=1.0).contains(&v) {
+            return;
+        }
+        if dragging {
+            if let Some(last) = self.splashes[0] {
+                let dx = u - last.origin[0];
+                let dy = (v - last.origin[1]) / self.aspect;
+                if now.duration_since(last.start).as_millis() < 125 || dx * dx + dy * dy < 0.0016 {
+                    return;
+                }
+            }
+        }
+        self.splashes.rotate_right(1);
+        self.splashes[0] = Some(Splash {
+            origin: [u, v],
+            start: now,
+            strength: if dragging { 0.44 } else { 1.0 },
+        });
+    }
+
+    pub fn touch(&mut self, x: f32, y: f32, action: i32) {
+        let now = Instant::now();
+        self.governor.input(now);
+        // ACTION_DOWN is already delivered by nativeRipple. Sample the drag separately.
+        if action == 2 {
+            self.splash(x / self.viewport_size[0], y / self.viewport_size[1], now, true);
+        }
+    }
+
     pub unsafe fn ripple(&mut self, x: f32, y: f32) {
         let now = Instant::now();
         self.governor.input(now);
+        self.splash(x, y, now, false);
         self.ripple_start = Some(now);
         gl::UseProgram(self.static_prog);
         gl::Uniform2f(self.ripple_origin, x, y);
@@ -301,7 +357,23 @@ impl Renderer {
         // Composite the entire wallpaper in one pass. Textures stay bound between frames.
         gl::UseProgram(self.static_prog);
         gl::Uniform1f(self.s_time, t);
+        self.scroll = offset;
         gl::Uniform1f(self.s_scroll, offset);
+        // Pack active disturbances on the stack. Idle frames skip the wave packet loop.
+        let mut waves = [[0.0f32; 4]; 4];
+        let mut count = 0;
+        for splash in self.splashes.iter().flatten() {
+            let age = now.duration_since(splash.start).as_secs_f32();
+            if age >= 2.0 {
+                break;
+            }
+            waves[count] = [splash.origin[0], splash.origin[1], age, splash.strength];
+            count += 1;
+        }
+        gl::Uniform1i(self.splash_count, count as i32);
+        if count > 0 {
+            gl::Uniform4fv(self.splash_data, count as i32, waves[0].as_ptr());
+        }
         if let Some(start) = self.ripple_start {
             let progress = now.duration_since(start).as_secs_f32() / 0.8;
             if progress >= 1.0 {

@@ -26,7 +26,7 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="0.82"
+                android:layout_weight="1.35"
                 android:foregroundGravity="center">
                 <ImageView
                     android:id="@+id/face_art"
@@ -62,18 +62,18 @@
             <LinearLayout
                 android:id="@+id/face_info"
                 android:layout_width="match_parent"
-                android:layout_height="16dp"
-                android:layout_weight="0.18"
+                android:layout_height="wrap_content"
+                android:layout_weight="0"
                 android:gravity="center"
                 android:orientation="vertical">
                 <TextView
                     android:id="@+id/face_detail"
                     style="@style/WidgetInk"
                     android:layout_width="match_parent"
-                    android:layout_height="0dp"
+                    android:layout_height="36dp"
+                    android:autoSizeMaxTextSize="14.4sp"
                     android:textFontWeight="600"
-                    android:visibility="gone"
-                    android:layout_weight="1" />
+                    android:visibility="gone" />
                 <include layout="@layout/collection_actions" />
             </LinearLayout>
         </LinearLayout>

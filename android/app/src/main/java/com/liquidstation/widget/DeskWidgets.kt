@@ -42,7 +42,11 @@ class LiquidNoteWidget : StationWidget(R.layout.widget_note) {
     override fun RemoteViews.render(context: Context, id: Int, size: SizeF, pixels: Int) {
         val note = if (id == AppWidgetManager.INVALID_APPWIDGET_ID) "Sketch the station\nPrint photos\nMeet at sunset"
             else LiquidGlassPrefs.preferences(context).getString("note_$id", "").orEmpty()
-        setTextViewText(R.id.note_text, note.ifBlank { "Tap to write…" })
+        // Fit the empty prompt on one line without restricting saved notes.
+        val empty = note.isBlank()
+        show(R.id.note_hint, empty)
+        show(R.id.note_text, !empty)
+        setTextViewText(R.id.note_text, note)
         bind(context, id, R.id.widget_root, Tap.EDIT_NOTE)
         bind(context, id, R.id.open_notes, Tap.NOTES)
     }

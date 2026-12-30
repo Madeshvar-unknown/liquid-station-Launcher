@@ -31,47 +31,50 @@
                     android:layout_height="match_parent"
                     android:scaleType="fitCenter"
                     android:id="@+id/arc"
-                    android:layout_weight="1.1" />
+                    android:layout_weight="1" />
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="65dp"
                     android:layout_height="match_parent"
                     android:orientation="vertical"
-                    android:gravity="center"
-                    android:layout_weight="1">
+                    android:gravity="center">
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
+                        android:textSize="9.8sp"
+                        android:autoSizeMaxTextSize="9.8sp"
                         android:text="↑ 06:33"
                         android:id="@+id/rise"
                         android:layout_weight="1"
-                        style="@style/WidgetInk"
-                        android:autoSizeMinTextSize="8sp" />
+                        style="@style/WidgetInk" />
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
+                        android:textSize="9.8sp"
+                        android:autoSizeMaxTextSize="9.8sp"
                         android:text="↓ 18:03"
                         android:id="@+id/set"
                         android:layout_weight="1"
-                        style="@style/WidgetInk"
-                        android:autoSizeMinTextSize="8sp" />
+                        style="@style/WidgetInk" />
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
+                        android:textSize="8.6sp"
+                        android:autoSizeMaxTextSize="8.6sp"
                         android:text="Today"
                         android:id="@+id/next_event"
                         android:layout_weight="1"
-                        style="@style/WidgetInk"
-                        android:autoSizeMinTextSize="8sp" />
+                        style="@style/WidgetInk" />
                 </LinearLayout>
             </LinearLayout>
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:textSize="10.4sp"
+                android:autoSizeMaxTextSize="10.4sp"
                 android:visibility="gone"
                 android:text="Set city in Studio"
                 android:id="@+id/unset"
-                style="@style/WidgetInk"
-                android:autoSizeMinTextSize="8sp" />
+                style="@style/WidgetInk" />
         </FrameLayout>
     </FrameLayout>
     <FrameLayout

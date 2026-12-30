@@ -9,85 +9,99 @@ float shorelineY(float x) {
     y = mix(y, 0.592, smoothstep(0.42, 0.49, x));
     y = mix(y, 0.579, smoothstep(0.49, 0.65, x));
     y -= 0.024 * clamp((x - 0.765) / 0.135, 0.0, 1.0);
-    return mix(y, 0.542, smoothstep(0.90, 0.94, x));
+    // Follow the train skirt to the last carriage and the water beyond it.
+    return mix(y, 0.555, smoothstep(0.90, 0.94, x));
+}
+
+uniform int u_splash_count;
+uniform highp vec4 u_splashes[4]; // artwork UV, age in seconds, strength
+
+// Project the bay onto a horizontal plane in metres. Distant crests are
+// narrower and closer together on screen than those over the pebbles.
+vec2 waterPlane(vec2 p) {
+    float near = clamp((p.y - 0.54) / 0.46, 0.0, 1.0);
+    return vec2(5.0 * (p.x - 0.5), 4.8 * (near - 1.0)) / (0.46 + 0.54 * near);
+}
+
+// Linear gravity waves. Each component contributes the gradient of its
+// height field and the negative Laplacian used for light convergence.
+vec3 swell(vec2 p, vec2 direction, float wavelength, float amplitude, float phase) {
+    const float TAU = 6.28318530718;
+    float k = TAU / wavelength;
+    // omega^2 = g*k. Round to whole cycles over the renderer's one-hour loop.
+    float omega = floor(sqrt(9.81 * k) * (3600.0 / TAU) + 0.5) * (TAU / 3600.0);
+    float angle = k * dot(direction, p) - omega * time + phase;
+    return amplitude * k * vec3(direction * cos(angle), k * sin(angle));
+}
+
+vec3 disturbances(vec2 p) {
+    vec3 pulse = vec3(0.0);
+    for (int i = 0; i < u_splash_count; ++i) {
+        vec4 hit = u_splashes[i];
+        if (hit.y <= shorelineY(hit.x)) continue;
+        vec2 delta = p - waterPlane(hit.xy);
+        float r = length(delta);
+        float age = hit.z;
+        // Outgoing shallow-water pulse, c = sqrt(g*h) for a 14 cm surface layer.
+        // The packet widens as it travels and loses energy around its circumference.
+        float width = 0.14 + 0.07 * age;
+        float q = (r - 1.17 * age) / width;
+        if (abs(q) > 3.0) continue;
+        float damping = exp(-0.7 * q * q - 0.85 * age) * inversesqrt(1.0 + 5.0 * r);
+        float envelope = hit.w * damping * (1.0 - smoothstep(1.4, 2.0, age));
+        float crest = cos(3.5 * q);
+        float radial = -(3.5 * sin(3.5 * q) + 1.4 * q * crest) * (0.024 / width);
+        pulse.xy += delta / max(r, 0.045) * radial * envelope;
+        pulse.z += crest * envelope;
+    }
+    return pulse;
 }
 
 mediump vec3 waterColor(vec2 uv) {
-    float shoreY = shorelineY(uv.x);
-    float shoreDistance = uv.y - shoreY;
-    // Softly feather below the contact line so island, platform, and train hull stay crisp.
-    float water = smoothstep(0.0, 0.012, shoreDistance);
-    if (water == 0.0) return texture(station, uv).rgb;
-
-    // Continuous horizon reference (0.542) prevents any vertical step seam at x = 0.90.
-    float depth = clamp((uv.y - 0.542) / 0.458, 0.0, 1.0);
-    float edge = smoothstep(0.0, 0.018, min(min(uv.x, 1.0 - uv.x), 1.0 - uv.y));
-    float mask = water * edge;
-
-    // Uniform horizontal UV coordinate so every water feature translates rigidly right-to-left
-    // (train side -> cherry blossom tree side) with zero fanning or drift toward the station.
+    float shore = shorelineY(uv.x);
+    if (uv.y <= shore) return texture(station, uv).rgb;
+    float mask = smoothstep(0.0, 0.013, uv.y - shore);
+    float near = clamp((uv.y - 0.54) / 0.46, 0.0, 1.0);
+    vec2 p = waterPlane(uv);
+    // Dominant breeze from the train, with weaker crossing swells and fine chop.
+    vec3 waves = swell(p, vec2(-0.960,  0.280), 1.32, 0.016, 0.3)
+               + swell(p, vec2(-0.600,  0.800), 0.83, 0.008, 1.7)
+               + swell(p, vec2(-0.800, -0.600), 0.53, 0.004, 4.1)
+               + swell(p, vec2( 0.280,  0.960), 0.32, 0.002, 2.2);
     const vec2 NEUTRAL = vec2(128.0 / 255.0);
-    vec2 waveUV = vec2(
-        uv.x * 2.6,
-        pow(max(depth, 0.0001), 0.62) * 3.6
-    );
-    const float FLOW_A = 0.22; // ~0.085 screen-widths/sec right -> left
-    const float FLOW_B = 0.25; // slight organic ripple overtake, still strictly right -> left
+    vec2 fine = texture(water_normal, p * 0.91 + time * vec2(0.17, -0.04)).rg - NEUTRAL;
+    vec2 chop = texture(water_normal, p * 1.57 + time * vec2(0.11, 0.07)).rg - NEUTRAL;
+    vec3 pulse = disturbances(p);
+    vec2 slope = waves.xy + 0.11 * fine + 0.058 * chop + pulse.xy;
 
-    mediump vec2 n1 = texture(water_normal, waveUV + vec2(time * FLOW_A, 0.0)).rg - NEUTRAL;
-    vec2 fineUV = waveUV * vec2(1.9, 2.2) + vec2(0.37, 0.19) + vec2(time * FLOW_B * 1.9, 0.0);
-    mediump vec2 n2 = texture(water_normal, fineUV).rg - NEUTRAL;
-    mediump vec2 grad = n1 * 0.65 + n2 * 0.35;
-
-    // Protect the converging steel rails and keep solid foreground pebbles from wobbling like jelly.
+    // Limit refraction along both submerged rails and in the clear shallows.
     float railA = abs(uv.y - (0.675 - 0.144 * uv.x));
     float railB = abs(uv.y - (0.729 - 0.200 * uv.x));
-    float clearance = min(railA, railB) + 0.04 * smoothstep(0.73, 0.81, uv.x);
-    float rail = 1.0 - smoothstep(0.006, 0.024, clearance);
+    float rail = (1.0 - smoothstep(0.004, 0.017, min(railA, railB)))
+               * (1.0 - smoothstep(0.70, 0.81, uv.x));
+    float shallows = smoothstep(0.32, 0.92, near);
+    float bend = mask * (1.0 - 0.92 * rail) * (1.0 - 0.69 * shallows);
+    bend *= smoothstep(0.0, 0.012, min(min(uv.x, 1.0 - uv.x), 1.0 - uv.y));
+    vec2 refracted = uv + (slope + 0.8 * pulse.xy) * vec2(0.028, 0.012) * bend;
+    refracted.y = max(refracted.y, shorelineY(refracted.x));
+    mediump vec3 base = texture(station, refracted).rgb;
 
-    float refScale = mix(0.42, 1.0, sqrt(depth)) * mix(1.0, 0.20, rail);
-    float pebbleCalm = mix(1.0, 0.42, smoothstep(0.74, 0.96, uv.y));
-    vec2 disp = grad * vec2(0.015, 0.0075) * refScale * pebbleCalm * mask;
-    vec2 waterUV = vec2(
-        clamp(uv.x + disp.x, 0.0, 1.0),
-        clamp(max(uv.y + disp.y, shoreY + 0.001), 0.0, 1.0)
-    );
-    mediump vec3 base = texture(station, waterUV).rgb;
-
-    // Cohesive caustics locked to the exact same right-to-left current (zero vertical drift).
-    mediump float c1 = texture(caustics, waveUV * 0.85 + vec2(time * FLOW_A * 0.85, 0.0) + grad * 0.10).r;
-    mediump float c2 = texture(caustics, waveUV * 1.65 + vec2(0.41, 0.27) + vec2(time * FLOW_B * 1.65, 0.0) + n1 * 0.08).r;
-    mediump float causticNet = smoothstep(0.45, 0.80, c1 * 0.62 + c2 * 0.38);
-
-    // Minimal, softly blended wave lines gliding strictly right-to-left across the bay.
-    float wavePhase = uv.x * 11.0 + depth * 1.1 + time * 1.65 + n1.x * 0.85;
-    float crestShape = smoothstep(0.64, 0.98, sin(wavePhase));
-    float midBay = 1.0 - smoothstep(0.64, 0.93, uv.y);
-    float shallow = smoothstep(0.18, 0.88, depth);
-    float waterLine = crestShape * smoothstep(0.34, 0.78, c1) * (1.0 - smoothstep(0.78, 0.95, uv.y));
-
-    // Gentle 3D slope shading from the upper-left sun behind the cherry blossom tree.
-    vec3 normal = normalize(vec3(-grad.x * 1.45, -grad.y * 1.35, 1.0));
-    const vec3 SUN_DIR = vec3(-0.378, -0.517, 0.768);
-    mediump float slopeLight = dot(normal, SUN_DIR);
-    mediump float facet = clamp((slopeLight - 0.768) * 2.2, -1.0, 1.0);
-    mediump float glint = smoothstep(0.81, 0.96, slopeLight) * mix(0.45, 1.0, c1);
-
-    mediump vec3 lit = base * (1.0 + mask * facet * 0.08);
-    lit += vec3(0.30, 0.90, 0.98) * (causticNet * mask * mix(0.04, 0.14, shallow));
-    // Self-tinted soft sky-aqua wave crest so water lines blend naturally into the water body.
-    mediump vec3 crestTint = mix(lit * 1.10, vec3(0.74, 0.94, 0.99), 0.30);
-    lit = mix(lit, crestTint, waterLine * mask * mix(0.05, 0.18, midBay));
-    lit = mix(lit, vec3(0.84, 0.96, 1.0), glint * mask * (0.04 + 0.15 * midBay));
-
-    // Soft luminance headroom roll-off so sunlit pebbles and water lines never clip flat white.
-    mediump float lum = dot(lit, vec3(0.299, 0.587, 0.114));
-    const mediump float KNEE = 0.78;
-    const mediump float CEIL = 0.95;
-    if (lum > KNEE) {
-        mediump float rolled = KNEE + (CEIL - KNEE)
-            * (1.0 - exp(-(lum - KNEE) / (CEIL - KNEE)));
-        lit *= rolled / max(lum, 0.0001);
-    }
-    return clamp(lit, 0.0, 1.0);
+    // Reflection strengthens toward grazing angles. Light, refraction and
+    // the moving patches of focused sunlight all follow the same surface.
+    vec3 normal = normalize(vec3(-slope, 1.0));
+    vec3 eye = normalize(vec3(-0.045 * p.x, 1.0, 0.29 + near));
+    const vec3 sun = vec3(-0.251, -0.823, 0.510);
+    float grazing = 1.0 - clamp(dot(normal, eye), 0.0, 1.0);
+    float fresnel = 0.02 + 0.98 * grazing * grazing * grazing * grazing * grazing;
+    float spec = max(dot(normal, normalize(eye + sun)), 0.0);
+    float glitter = pow(spec, 120.0) * (0.42 + 0.58 * smoothstep(-0.2, 0.3, fine.y));
+    float focus = texture(caustics, p * 0.61 + 0.42 * slope).r;
+    float caustic = smoothstep(0.50, 0.91, focus + waves.z * 0.105);
+    mediump vec3 lit = base * (1.0 + 0.24 * (dot(normal, sun) - sun.z));
+    lit += vec3(0.50, 0.91, 0.95) * (caustic - 0.20) * mix(0.038, 0.106, shallows);
+    lit = mix(lit, vec3(0.56, 0.82, 0.98), 0.48 * fresnel);
+    lit = mix(lit, vec3(1.0, 0.99, 0.93), 0.64 * glitter);
+    // Opposite sides of a passing ripple focus and disperse the light.
+    lit += vec3(0.72, 0.92, 1.0) * (0.29 * pulse.z);
+    return mix(base, clamp(lit, 0.0, 1.0), mask * (1.0 - 0.80 * rail));
 }

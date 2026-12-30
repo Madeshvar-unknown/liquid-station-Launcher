@@ -71,8 +71,7 @@ internal object Maddy {
     fun render(context: Context, id: Int, size: SizeF): RemoteViews {
         val prefs = LiquidGlassPrefs.preferences(context)
         val pose = pose(context)
-        // The wide panel needs room for its title, status and action row.
-        val wide = size.width >= 175 && size.height >= 88 && size.width >= 1.23f * size.height
+        val wide = size.width >= 175 && size.width >= 1.23f * size.height
         val label = prefs.getString(LABEL, null).orEmpty()
         return RemoteViews(context.packageName, if (wide) pose.wide else pose.compact).apply {
             val shell = when (prefs.getString("glass_style", "crystal")) {

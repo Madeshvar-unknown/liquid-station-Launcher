@@ -24,12 +24,12 @@
             android:gravity="center">
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="14dp"
+                android:layout_height="22dp"
+                android:layout_weight="0.06"
                 android:orientation="horizontal"
-                android:gravity="center"
-                android:layout_weight="0.16">
+                android:gravity="center">
                 <ImageView
-                    android:layout_width="24dp"
+                    android:layout_width="29dp"
                     android:layout_height="match_parent"
                     android:src="@drawable/tool_pen"
                     android:contentDescription="Edit quick note"
@@ -40,11 +40,13 @@
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:text="Note"
+                    android:textSize="12sp"
+                    android:autoSizeMaxTextSize="12sp"
                     android:gravity="start|center_vertical"
                     android:textFontWeight="600"
                     android:layout_weight="1" />
                 <ImageView
-                    android:layout_width="24dp"
+                    android:layout_width="29dp"
                     android:layout_height="match_parent"
                     android:src="@drawable/tool_note"
                     android:contentDescription="Open Notes"
@@ -53,16 +55,32 @@
                     android:foreground="@drawable/press_tile"
                     android:id="@+id/open_notes" />
             </LinearLayout>
-            <TextView style="@style/WidgetInk.Body"
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:text="Tap to write…"
-                android:maxLines="20"
-                android:gravity="start|center_vertical"
+                android:layout_weight="0.94"
                 android:paddingHorizontal="6dp"
-                android:background="@drawable/bg_well_content"
-                android:id="@+id/note_text"
-                android:layout_weight="0.84" />
+                android:background="@drawable/bg_well_content">
+                <TextView style="@style/WidgetInk"
+                    android:id="@+id/note_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="start|center_vertical"
+                    android:text="Tap to write…"
+                    android:textSize="14sp"
+                    android:autoSizeMinTextSize="10sp"
+                    android:autoSizeMaxTextSize="16sp" />
+                <TextView style="@style/WidgetInk"
+                    android:id="@+id/note_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="start|center_vertical"
+                    android:textSize="15sp"
+                    android:autoSizeMinTextSize="12sp"
+                    android:autoSizeMaxTextSize="19sp"
+                    android:maxLines="16"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
     </FrameLayout>
     <FrameLayout

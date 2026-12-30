@@ -87,9 +87,7 @@ open class SolarArcWidget : StationWidget(R.layout.widget_sun) {
         bind(context, id, R.id.next_event, Tap.SUN)
         if (day == null) return
         val small = size.height < 100
-        val w = (size.width - 14) * if (small) 1.1f / 2.1f else 1f
-        val h = if (small) size.height - 14 else artHeight(size.height, 7f, reserved = 24f, share = .65f)
-        val bitmap = surface(w, h, pixels, 360, 160)
+        val bitmap = surface(size.width - if (small) 85 else 20, size.height - if (small) 20 else 55, pixels, 360, 160)
         day.draw(bitmap)
         setImageViewBitmap(R.id.arc, bitmap)
         setTextViewText(R.id.rise, day.sunrise)

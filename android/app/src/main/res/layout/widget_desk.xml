@@ -39,20 +39,19 @@
                     android:id="@+id/desk_calc"
                     android:layout_weight="1">
                     <ImageView
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
+                        android:layout_width="28dp"
+                        android:layout_height="25dp"
                         android:src="@drawable/tool_calc"
                         android:contentDescription="Calculator"
                         android:scaleType="fitCenter"
-                        android:padding="1dp"
-                        android:foreground="@drawable/press_tile"
-                        android:layout_weight="0.72" />
+                        android:padding="4dp"
+                        android:foreground="@drawable/press_tile" />
                     <TextView style="@style/WidgetInk"
                         android:layout_width="match_parent"
-                        android:layout_height="10dp"
+                        android:layout_height="14dp"
                         android:text="Calculator"
-                        android:autoSizeMinTextSize="8sp"
-                        android:layout_weight="0.28" />
+                        android:textSize="9sp"
+                        android:autoSizeMaxTextSize="9sp" />
                 </LinearLayout>
                 <LinearLayout
                     android:layout_width="0dp"
@@ -65,20 +64,19 @@
                     android:id="@+id/desk_files"
                     android:layout_weight="1">
                     <ImageView
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
+                        android:layout_width="28dp"
+                        android:layout_height="25dp"
                         android:src="@drawable/tool_files"
                         android:contentDescription="Files"
                         android:scaleType="fitCenter"
-                        android:padding="1dp"
-                        android:foreground="@drawable/press_tile"
-                        android:layout_weight="0.72" />
+                        android:padding="4dp"
+                        android:foreground="@drawable/press_tile" />
                     <TextView style="@style/WidgetInk"
                         android:layout_width="match_parent"
-                        android:layout_height="10dp"
+                        android:layout_height="14dp"
                         android:text="Files"
-                        android:autoSizeMinTextSize="8sp"
-                        android:layout_weight="0.28" />
+                        android:textSize="9sp"
+                        android:autoSizeMaxTextSize="9sp" />
                 </LinearLayout>
             </LinearLayout>
             <LinearLayout
@@ -98,20 +96,19 @@
                     android:id="@+id/desk_record"
                     android:layout_weight="1">
                     <ImageView
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
+                        android:layout_width="28dp"
+                        android:layout_height="25dp"
                         android:src="@drawable/tool_record"
                         android:contentDescription="Recorder"
                         android:scaleType="fitCenter"
-                        android:padding="1dp"
-                        android:foreground="@drawable/press_tile"
-                        android:layout_weight="0.72" />
+                        android:padding="4dp"
+                        android:foreground="@drawable/press_tile" />
                     <TextView style="@style/WidgetInk"
                         android:layout_width="match_parent"
-                        android:layout_height="10dp"
+                        android:layout_height="14dp"
                         android:text="Recorder"
-                        android:autoSizeMinTextSize="8sp"
-                        android:layout_weight="0.28" />
+                        android:textSize="9sp"
+                        android:autoSizeMaxTextSize="9sp" />
                 </LinearLayout>
                 <LinearLayout
                     android:layout_width="0dp"
@@ -124,20 +121,19 @@
                     android:id="@+id/desk_settings"
                     android:layout_weight="1">
                     <ImageView
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
+                        android:layout_width="28dp"
+                        android:layout_height="25dp"
                         android:src="@drawable/tool_settings"
                         android:contentDescription="Settings"
                         android:scaleType="fitCenter"
-                        android:padding="1dp"
-                        android:foreground="@drawable/press_tile"
-                        android:layout_weight="0.72" />
+                        android:padding="4dp"
+                        android:foreground="@drawable/press_tile" />
                     <TextView style="@style/WidgetInk"
                         android:layout_width="match_parent"
-                        android:layout_height="10dp"
+                        android:layout_height="14dp"
                         android:text="Settings"
-                        android:autoSizeMinTextSize="8sp"
-                        android:layout_weight="0.28" />
+                        android:textSize="9sp"
+                        android:autoSizeMaxTextSize="9sp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>

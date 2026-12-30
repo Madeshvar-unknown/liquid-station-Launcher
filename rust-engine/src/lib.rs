@@ -11,7 +11,6 @@ use renderer::Renderer;
 use std::{
     cell::RefCell,
     panic::{catch_unwind, AssertUnwindSafe},
-    time::Instant,
 };
 
 #[cfg(target_os = "android")]
@@ -99,7 +98,7 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeResize(
 ) {
     if catch_unwind(AssertUnwindSafe(|| {
         ENGINE.with(|slot| {
-            if let Some(engine) = slot.borrow().as_ref() {
+            if let Some(engine) = slot.borrow_mut().as_mut() {
                 unsafe { engine.resize(width, height) }
             }
         });
@@ -140,14 +139,14 @@ pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeRender(
 pub extern "system" fn Java_com_liquidstation_engine_NativeBridge_nativeOnTouch(
     _env: JNIEnv,
     _class: JClass,
-    _x: jfloat,
-    _y: jfloat,
-    _action: jint,
+    x: jfloat,
+    y: jfloat,
+    action: jint,
 ) {
     if catch_unwind(AssertUnwindSafe(|| {
         ENGINE.with(|slot| {
             if let Some(engine) = slot.borrow_mut().as_mut() {
-                engine.governor.input(Instant::now());
+                engine.touch(x, y, action);
             }
         });
     }))

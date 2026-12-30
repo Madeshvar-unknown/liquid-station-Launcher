@@ -25,7 +25,7 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
-                android:layout_weight="0.82">
+                android:layout_weight="1">
                 <ImageView
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -49,15 +49,16 @@
             </FrameLayout>
             <TextView
                 android:layout_width="match_parent"
-                android:layout_height="16dp"
+                android:layout_height="21dp"
+                android:textSize="9.8sp"
+                android:autoSizeMaxTextSize="9.8sp"
                 android:background="@drawable/bg_well_content"
                 android:paddingHorizontal="4dp"
                 android:layout_margin="1dp"
                 android:text="Alarm"
                 android:foreground="@drawable/press_tile"
                 android:id="@+id/alarm"
-                style="@style/WidgetInk"
-                android:layout_weight="0.18" />
+                style="@style/WidgetInk" />
         </LinearLayout>
     </FrameLayout>
     <FrameLayout
