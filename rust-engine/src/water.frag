@@ -14,18 +14,16 @@ float waterDistance(vec2 uv) {
     return 48.0 * texture(water_mask, maskUV).r - 24.0;
 }
 
-float waterNear(vec2 uv) {
-    return clamp((uv.y - 0.525) / 0.475, 0.0, 1.0);
-}
-
 uniform int u_splash_count;
 uniform highp vec4 u_splashes[4]; // artwork UV, age in seconds, strength
 
 // Project the bay onto a horizontal plane in metres. Distant crests are
 // narrower and closer together on screen than those over the pebbles.
 vec2 waterPlane(vec2 p) {
-    float near = waterNear(p);
-    return vec2(5.0 * (p.x - 0.5), 4.8 * (near - 1.0)) / (0.40 + 0.60 * near);
+    // Continue the original projection through the small pockets behind the
+    // platform. Clamping at 0.54 would flatten those ripples into stripes.
+    float near = (p.y - 0.54) / 0.46;
+    return vec2(5.0 * (p.x - 0.5), 4.8 * (near - 1.0)) / (0.46 + 0.54 * near);
 }
 
 const int GROUPS = 6;
@@ -78,36 +76,42 @@ vec3 disturbances(vec2 p) {
 }
 
 mediump vec3 waterColor(vec2 uv, float edgeDistance) {
-    float mask = smoothstep(0.0, 3.0, edgeDistance);
-    float near = waterNear(uv);
-    float farWater = 1.0 - smoothstep(0.06, 0.30, near);
+    float mask = smoothstep(0.0, 4.0, edgeDistance);
+    float near = clamp((uv.y - 0.54) / 0.46, 0.0, 1.0);
     vec2 p = waterPlane(uv);
     vec3 waves = localWaves(p);
     // Keep the surface quiet between groups. Wind roughens passing crests.
     const vec2 NEUTRAL = vec2(128.0 / 255.0);
     vec2 fine = texture(water_normal, p * 0.91 + time * vec2(0.17, -0.04)).rg - NEUTRAL;
     vec3 pulse = disturbances(p);
-    float roughness = mix(0.052, 0.15, farWater) + min(0.12, abs(waves.z) * 0.12);
+    float roughness = 0.052 + min(0.12, abs(waves.z) * 0.12);
     vec2 slope = waves.xy + roughness * fine + pulse.xy;
 
-    // The water above the rails still moves and reflects light. Protect only
-    // their narrow silhouettes against refraction.
+    // Keep all six original wave groups in place. Only the distant strip
+    // needs extra motion when no group reaches the platform. A shorter
+    // cross-ripple travels through the existing chop, breaking up its crests.
+    const float STATION_END = 0.650;
+    float stationWeight = 1.0 - smoothstep(0.585, STATION_END, uv.y);
+    if (uv.y < STATION_END) {
+        vec2 crossing = texture(water_normal,
+            p * vec2(0.47, 0.79) + time * vec2(-0.09, -0.13) + 0.08 * fine).rg - NEUTRAL;
+        slope += stationWeight * (0.055 * fine + 0.092 * crossing);
+    }
+
+    // Limit refraction along both submerged rails and in the clear shallows.
     float railA = abs(uv.y - (0.675 - 0.144 * uv.x));
     float railB = abs(uv.y - (0.729 - 0.200 * uv.x));
-    float rail = (1.0 - smoothstep(0.0025, 0.009, min(railA, railB)))
+    float rail = (1.0 - smoothstep(0.004, 0.017, min(railA, railB)))
                * (1.0 - smoothstep(0.70, 0.81, uv.x));
     float shallows = smoothstep(0.32, 0.92, near);
-    float bend = mask * (1.0 - 0.90 * rail) * (1.0 - 0.56 * shallows);
+    float bend = mask * (1.0 - 0.92 * rail) * (1.0 - 0.56 * shallows);
     bend *= smoothstep(0.0, 0.012, min(min(uv.x, 1.0 - uv.x), 1.0 - uv.y));
-    vec2 shift = (slope + 0.8 * pulse.xy) * vec2(0.034, mix(0.015, 0.009, farWater)) * bend;
-    // Keep the refracted sample on the water side of the true coastline.
-    // Even tiny gaps and posts stay visible; the wave's lighting carries
-    // right up to a wall while displacement disappears at the edge.
-    if (uv.y < WATER_BOTTOM && edgeDistance < 23.8) {
-        float travelPixels = length(shift * vec2(1080.0, 2400.0));
-        shift *= min(1.0, max(0.0, edgeDistance - 2.0) / max(travelPixels, 0.01));
+    // Distant waves move light right up to the train, but the image
+    // displacement fades before a sample can cross onto solid objects.
+    if (uv.y < STATION_END) {
+        bend *= mix(1.0, 0.62, stationWeight) * smoothstep(2.0, 15.0, edgeDistance);
     }
-    vec2 refracted = uv + shift;
+    vec2 refracted = uv + (slope + 0.8 * pulse.xy) * vec2(0.034, 0.015) * bend;
     mediump vec3 base = texture(station, refracted).rgb;
 
     // Reflection strengthens toward grazing angles. Light, refraction and
@@ -119,21 +123,16 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     float fresnel = 0.02 + 0.98 * grazing * grazing * grazing * grazing * grazing;
     float spec = max(dot(normal, normalize(eye + sun)), 0.0);
     float glitter = pow(spec, 120.0) * (0.42 + 0.58 * smoothstep(-0.2, 0.3, fine.y));
-    float focus = texture(caustics, p * 0.61 + 0.42 * slope + farWater * time * vec2(0.047, -0.031)).r;
+    float focus = texture(caustics, p * 0.61 + 0.42 * slope).r;
     float caustic = smoothstep(0.50, 0.91, focus + waves.z * 0.16);
     mediump vec3 lit = base * (1.0 + 0.40 * (dot(normal, sun) - sun.z));
-    lit += vec3(0.50, 0.91, 0.95) * (caustic - 0.20) * mix(0.085, 0.106, shallows);
+    lit += vec3(0.50, 0.91, 0.95) * (caustic - 0.20) * mix(0.038, 0.106, shallows);
     lit = mix(lit, vec3(0.56, 0.82, 0.98), 0.48 * fresnel);
     lit = mix(lit, vec3(1.0, 0.99, 0.93), 0.64 * glitter);
     // Small, broken sky reflections on the raised faces of local waves.
     float shine = smoothstep(0.32, 1.35, waves.z) * (0.5 + fine.x);
     lit += (1.0 - lit) * vec3(0.13, 0.20, 0.23) * shine;
-    // Intermittent wave wash at the bank and platform. The same packet
-    // curvature drives the brightness, including in very narrow water gaps.
-    float contact = (1.0 - smoothstep(3.0, 18.0, edgeDistance)) *
-                    clamp(waves.z * 0.45 + fine.y * 0.9, -0.5, 0.7);
-    lit += vec3(0.06, 0.135, 0.16) * contact;
     // Opposite sides of a passing ripple focus and disperse the light.
     lit += vec3(0.72, 0.92, 1.0) * (0.29 * pulse.z);
-    return mix(base, clamp(lit, 0.0, 1.0), mask * (1.0 - 0.12 * rail));
+    return mix(base, clamp(lit, 0.0, 1.0), mask * (1.0 - mix(0.80, 0.36, stationWeight) * rail));
 }

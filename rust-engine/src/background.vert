@@ -33,27 +33,19 @@ void waveGroup(int i) {
 
     // Overlapping depth ranges keep some crests near the train and others
     // over the pebbles. Choose the location at peak energy, then advect it.
-    float band = mod(slot, 3.0);
-    float depth = mix(0.4, 4.4, sampleWave(seed)) + 3.4 * band;
+    float depth = 0.35 + 1.72 * mod(slot, 3.0) + 4.15 * sampleWave(seed);
     float x = (sampleWave(seed) - 0.5) * (4.6 + 0.52 * depth);
-    bool distant = band == 2.0;
-    if (distant) {
-        // The two far groups feed opposite sides of the station instead
-        // of spending their energy in the foreground or inside the train.
-        depth = mix(7.6, 11.7, sampleWave(seed));
-        x = (i < 3 ? -1.0 : 1.0) * mix(2.6, 5.7, sampleWave(seed));
-    }
     float bearing = mix(-0.45, 1.30, sampleWave(seed));
     vec2 direction = vec2(-cos(bearing), sin(bearing));
-    float k = 6.2831853 / mix(distant ? 0.43 : 0.52, distant ? 1.10 : 1.38, sampleWave(seed));
+    float k = 6.2831853 / mix(0.52, 1.38, sampleWave(seed));
     // Deep-water dispersion: group velocity is half the crest velocity.
     float omega = sqrt(9.81 * k);
     float dt = (age - rise) * (end - start) * (3600.0 / cycles);
     float travel = 0.5 * omega * dt;
     vec2 centre = vec2(x, -depth) + direction * (travel / k);
     float phase = 6.2831853 * sampleWave(seed) - travel;
-    float height = mix(0.085, 0.17, sampleWave(seed)) * (distant ? 1.55 : 1.0) * envelope / k;
-    float radius = mix(1.65, 2.75, sampleWave(seed)) + 0.10 * depth + (distant ? 0.55 : 0.0);
+    float height = mix(0.085, 0.17, sampleWave(seed)) * envelope / k;
+    float radius = mix(1.65, 2.75, sampleWave(seed)) + 0.10 * depth;
     waveMotion[i] = vec4(centre, direction * k);
     waveShape[i] = vec4(phase, height, 1.0 / (radius * radius), k * k);
 }
