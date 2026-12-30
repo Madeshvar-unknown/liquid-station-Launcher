@@ -52,6 +52,48 @@ vec3 localWaves(vec2 p) {
     return waves;
 }
 
+// Short crests beside the platform. Coordinates are metres
+// across and along the current. A moving cell holds one short crest. Its
+// height and derivatives go to zero before the next cell takes over.
+vec4 stationCrest(vec2 pos, vec2 spacing, float rowsPerHour) {
+    vec2 grid = pos / spacing;
+    // Subtract whole rows separately to preserve subpixel travel late in
+    // the hour. The row count must be a multiple of eight for the stagger.
+    float travel = time * (rowsPerHour / 3600.0);
+    grid.y -= fract(travel);
+    float row = floor(grid.y) - floor(travel);
+    grid.x += fract(row * 0.625);
+    // Wrap the cell identity with the renderer's hour clock. All the random
+    // values belong to the crest, so they stay constant as it travels.
+    highp uint key = uint(mod(row, rowsPerHour)) + 8192u * uint(floor(grid.x) + 32.0);
+    key = (key ^ (key >> 16u)) * 2246822519u;
+    key = (key ^ (key >> 13u)) * 3266489917u;
+    key ^= key >> 16u;
+    highp uvec4 bits = uvec4(key);
+    vec4 r = vec4((bits >> uvec4(0, 8, 16, 24)) & 255u) / 255.0;
+    // Independent lifetimes, peak times and small speed variations. The
+    // speed correction is bounded so no crest ever reverses direction.
+    float rate = floor(991.0 + 643.0 * r.z);
+    float age = fract(time * (rate / 3600.0) + r.x);
+    float peak = 0.27 + 0.30 * r.y;
+    float strength = smoothstep(0.0, peak, age) * (1.0 - smoothstep(peak, 1.0, age));
+    vec2 d = fract(grid) - 0.5;
+    d.x += 0.12 * (r.y - 0.5);
+    d.y += 0.11 * (r.w - 0.5) + 0.14 * (r.z - 0.5) * (age - peak);
+    d.y += 0.14 * d.x * d.x;
+    vec2 radius = vec2(0.37 + 0.065 * r.x, 0.32 + 0.043 * r.z);
+    vec2 q = d / radius;
+    float f = max(0.0, 1.0 - dot(q, q));
+    float amp = strength * mix(0.092, 0.135, r.w);
+    // Differentiate the compact height profile h = A * (1 - r²)^3.
+    // The second derivative along the flow gives a bright crest and a
+    // darker shoulder, even in the shadow cast by the train.
+    vec2 grad = -3.6 * amp * f * f * q / radius;
+    grad.x += 0.28 * d.x * grad.y;
+    return vec4(grad * (spacing.y * radius.y) / spacing,
+                amp * 8.3 * f * (f - 4.0 * q.y * q.y), amp * f * f);
+}
+
 vec3 disturbances(vec2 p) {
     vec3 pulse = vec3(0.0);
     for (int i = 0; i < u_splash_count; ++i) {
@@ -79,24 +121,29 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     float mask = smoothstep(0.0, 4.0, edgeDistance);
     float near = clamp((uv.y - 0.54) / 0.46, 0.0, 1.0);
     vec2 p = waterPlane(uv);
-    vec3 waves = localWaves(p);
-    // Keep the surface quiet between groups. Wind roughens passing crests.
+    // LOW RAM NEAR ZERO BATTERY: reuse the water pass and its normal map.
+    // Only the narrow transition strip evaluates both wave fields.
+    const float STATION_END = 0.650;
+    const float STATION_START = 0.585;
+    float stationWeight = 1.0 - smoothstep(STATION_START, STATION_END, uv.y);
+    float ridge = 0.0;
+    vec3 waves = uv.y > STATION_START ? localWaves(p) : vec3(0.0);
+    if (uv.y < STATION_END) {
+        const vec2 current = vec2(-0.530, 0.848);
+        const vec2 across = vec2(current.y, -current.x);
+        vec2 pos = vec2(dot(p, across), dot(p, current));
+        // Longer waves travel faster. Both scales share a single current.
+        vec4 crests = stationCrest(pos, vec2(2.24, 0.99), 3328.0)
+                    + stationCrest(pos + vec2(0.73, 0.31), vec2(1.64, 0.77), 3800.0);
+        ridge = stationWeight * crests.w;
+        vec2 gradient = across * crests.x + current * crests.y;
+        waves = mix(waves, vec3(gradient, crests.z), stationWeight);
+    }
     const vec2 NEUTRAL = vec2(128.0 / 255.0);
     vec2 fine = texture(water_normal, p * 0.91 + time * vec2(0.17, -0.04)).rg - NEUTRAL;
     vec3 pulse = disturbances(p);
     float roughness = 0.052 + min(0.12, abs(waves.z) * 0.12);
-    vec2 slope = waves.xy + roughness * fine + pulse.xy;
-
-    // Keep all six original wave groups in place. Only the distant strip
-    // needs extra motion when no group reaches the platform. A shorter
-    // cross-ripple travels through the existing chop, breaking up its crests.
-    const float STATION_END = 0.650;
-    float stationWeight = 1.0 - smoothstep(0.585, STATION_END, uv.y);
-    if (uv.y < STATION_END) {
-        vec2 crossing = texture(water_normal,
-            p * vec2(0.47, 0.79) + time * vec2(-0.09, -0.13) + 0.08 * fine).rg - NEUTRAL;
-        slope += stationWeight * (0.055 * fine + 0.092 * crossing);
-    }
+    vec2 slope = waves.xy + roughness * (1.0 - 0.48 * stationWeight) * fine + pulse.xy;
 
     // Limit refraction along both submerged rails and in the clear shallows.
     float railA = abs(uv.y - (0.675 - 0.144 * uv.x));
@@ -109,7 +156,7 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     // Distant waves move light right up to the train, but the image
     // displacement fades before a sample can cross onto solid objects.
     if (uv.y < STATION_END) {
-        bend *= mix(1.0, 0.62, stationWeight) * smoothstep(2.0, 15.0, edgeDistance);
+        bend *= mix(1.0, 0.54, stationWeight) * smoothstep(2.0, 15.0, edgeDistance);
     }
     vec2 refracted = uv + (slope + 0.8 * pulse.xy) * vec2(0.034, 0.015) * bend;
     mediump vec3 base = texture(station, refracted).rgb;
@@ -128,11 +175,13 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     mediump vec3 lit = base * (1.0 + 0.40 * (dot(normal, sun) - sun.z));
     lit += vec3(0.50, 0.91, 0.95) * (caustic - 0.20) * mix(0.038, 0.106, shallows);
     lit = mix(lit, vec3(0.56, 0.82, 0.98), 0.48 * fresnel);
-    lit = mix(lit, vec3(1.0, 0.99, 0.93), 0.64 * glitter);
+    lit = mix(lit, vec3(1.0, 0.99, 0.93), (0.64 - 0.49 * stationWeight) * glitter);
     // Small, broken sky reflections on the raised faces of local waves.
     float shine = smoothstep(0.32, 1.35, waves.z) * (0.5 + fine.x);
     lit += (1.0 - lit) * vec3(0.13, 0.20, 0.23) * shine;
+    // In the platform shadow, reflect a sliver of sky from each passing crest.
+    lit += (1.0 - lit) * vec3(1.48, 1.97, 2.18) * ridge * (1.0 + 0.42 * fine.y);
     // Opposite sides of a passing ripple focus and disperse the light.
     lit += vec3(0.72, 0.92, 1.0) * (0.29 * pulse.z);
-    return mix(base, clamp(lit, 0.0, 1.0), mask * (1.0 - mix(0.80, 0.36, stationWeight) * rail));
+    return mix(base, clamp(lit, 0.0, 1.0), mask * (1.0 - mix(0.80, 0.16, stationWeight) * rail));
 }
