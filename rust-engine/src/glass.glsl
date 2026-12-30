@@ -38,7 +38,7 @@ void main() {
     // Keep the glass tap effect on land. Water taps already disturb the surface.
     vec2 origin = 0.5 + (u_ripple_origin - 0.5) * crop;
     origin.x += (scroll - 0.5) * 0.024;
-    if (u_ripple_t > 0.0 && origin.y <= shorelineY(origin.x)) {
+    if (u_ripple_t > 0.0 && waterDistance(origin) <= 0.0) {
         vec2 delta = pixel - u_ripple_origin * u_viewport;
         float distancePx = length(delta);
         float t = u_ripple_t;
@@ -50,7 +50,13 @@ void main() {
         }
     }
 
-    mediump vec3 scene = sampleUV.y < 0.54 ? stationColor(sampleUV) : waterColor(sampleUV);
+    float coast = waterDistance(sampleUV);
+    mediump vec3 scene;
+    if (coast > 0.0) {
+        scene = waterColor(sampleUV, coast);
+    } else {
+        scene = sampleUV.y < 0.54 ? stationColor(sampleUV) : texture(station, sampleUV).rgb;
+    }
     if (u_glass_count > 0) {
         for (int i = 0; i < u_glass_count; ++i) {
             vec4 rect = u_glass_rects[i] * u_viewport.xyxy;

@@ -27,6 +27,8 @@ extern "C" {
 const GL_COMPRESSED_RGBA_ASTC_4X4_KHR: u32 = 0x93B0;
 const GL_COMPRESSED_RGBA_ASTC_6X6_KHR: u32 = 0x93B4;
 const LUT_SIZE: i32 = 256;
+// Small signed coastline distance band, baked from the fixed station artwork.
+const WATER_MASK: &[u8; 540 * 128] = include_bytes!("water_mask.raw");
 
 unsafe fn shader(kind: u32, source: &str) -> Result<u32, String> {
     let id = gl::CreateShader(kind);
@@ -142,6 +144,7 @@ pub struct Renderer {
     water_tex: u32,
     caustics_tex: u32,
     clouds_tex: u32,
+    water_mask_tex: u32,
     aspect: f32,
     s_time: i32,
     s_scroll: i32,
@@ -216,12 +219,21 @@ impl Renderer {
             gl::RED, gl::UNSIGNED_BYTE, assets.clouds.as_ptr().cast(),
         );
         check_error("clouds.raw upload")?;
+        // LOW RAM NEAR ZERO BATTERY: a single 67.5 KiB, read-only R8 mask.
+        // No extra render pass, dynamic simulation buffer or per-frame upload.
+        let water_mask_tex = make_texture(4, gl::CLAMP_TO_EDGE);
+        gl::TexImage2D(
+            gl::TEXTURE_2D, 0, gl::R8 as i32, 540, 128, 0,
+            gl::RED, gl::UNSIGNED_BYTE, WATER_MASK.as_ptr().cast(),
+        );
+        check_error("water_mask.raw upload")?;
 
         gl::UseProgram(static_prog);
         set_sampler(static_prog, c"station", 0);
         set_sampler(static_prog, c"clouds", 3);
         set_sampler(static_prog, c"water_normal", 1);
         set_sampler(static_prog, c"caustics", 2);
+        set_sampler(static_prog, c"water_mask", 4);
         gl::BlendFuncSeparate(
             gl::SRC_ALPHA,
             gl::ONE_MINUS_SRC_ALPHA,
@@ -252,6 +264,7 @@ impl Renderer {
             water_tex,
             caustics_tex,
             clouds_tex,
+            water_mask_tex,
             aspect: station.width as f32 / station.height as f32,
             s_time: loc(static_prog, c"time"),
             s_scroll: loc(static_prog, c"scroll"),
@@ -297,7 +310,7 @@ impl Renderer {
         // Match background.vert's screen-to-art transform with Android's top-left origin.
         let u = 0.5 + (x - 0.5) * self.crop[0] + (self.scroll - 0.5) * 0.024;
         let v = 0.5 + (y - 0.5) * self.crop[1];
-        if !(0.0..=1.0).contains(&u) || !(0.54..=1.0).contains(&v) {
+        if !(0.0..=1.0).contains(&u) || !(1250.0 / 2400.0..=1.0).contains(&v) {
             return;
         }
         if dragging {
@@ -405,7 +418,7 @@ impl Drop for Renderer {
     fn drop(&mut self) {
         unsafe {
             gl::UseProgram(0);
-            for tex in [self.station_tex, self.water_tex, self.caustics_tex, self.clouds_tex] {
+            for tex in [self.station_tex, self.water_tex, self.caustics_tex, self.clouds_tex, self.water_mask_tex] {
                 gl::DeleteTextures(1, &tex);
             }
             gl::DeleteProgram(self.static_prog);
