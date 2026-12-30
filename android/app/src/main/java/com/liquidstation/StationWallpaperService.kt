@@ -12,6 +12,7 @@ import android.os.PowerManager
 import android.service.wallpaper.WallpaperService
 import android.view.MotionEvent
 import android.view.SurfaceHolder
+import androidx.core.content.ContextCompat
 import java.util.concurrent.CountDownLatch
 import java.lang.ref.WeakReference
 
@@ -31,6 +32,52 @@ class StationWallpaperService : WallpaperService() {
         if (key == null || key.startsWith("glass_")) updateGlass()
     }
     private var glass = FloatArray(0)
+
+    // The wallpaper also runs under other launchers. Share one power watch
+    // across the installed engine and preview, only while either is awake.
+    private val powerManager by lazy { getSystemService(PowerManager::class.java) }
+    private var ambientWatching = false
+    private val powerSaveReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            AmbientRateSignal.updatePowerSaveMode(powerManager.isPowerSaveMode)
+        }
+    }
+    private val thermalListener = PowerManager.OnThermalStatusChangedListener { status ->
+        AmbientRateSignal.updateThermalRestricted(status >= PowerManager.THERMAL_STATUS_MODERATE)
+    }
+
+    private fun startAmbientWatch() {
+        if (ambientWatching) return
+        ambientWatching = true
+        AmbientRateSignal.updatePowerSaveMode(powerManager.isPowerSaveMode)
+        AmbientRateSignal.updateThermalRestricted(
+            powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
+        )
+        ContextCompat.registerReceiver(
+            this,
+            powerSaveReceiver,
+            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        powerManager.addThermalStatusListener(thermalListener)
+    }
+
+    private fun stopAmbientWatch() {
+        if (ambientWatching) {
+            ambientWatching = false
+            try {
+                unregisterReceiver(powerSaveReceiver)
+            } catch (_: IllegalArgumentException) {
+            }
+            powerManager.removeThermalStatusListener(thermalListener)
+            AmbientRateSignal.updatePowerSaveMode(false)
+            AmbientRateSignal.updateThermalRestricted(false)
+        }
+    }
+
+    private fun updateAmbientWatch() {
+        if (engines.any { it.isActive }) startAmbientWatch() else stopAmbientWatch()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -65,6 +112,7 @@ class StationWallpaperService : WallpaperService() {
         LiquidGlassPrefs.preferences(this).unregisterOnSharedPreferenceChangeListener(preferenceListener)
         if (LiquidRippleBus.listener?.get() === rippleCallback) LiquidRippleBus.listener = null
         mainHandler.removeCallbacksAndMessages(null)
+        stopAmbientWatch()
         engines.clear()
         super.onDestroy()
     }
@@ -75,16 +123,16 @@ class StationWallpaperService : WallpaperService() {
         private val thread = HandlerThread("StationGL").apply { start() }
         private val handler = Handler(thread.looper)
         private val renderer = WallpaperRenderer(assets, handler)
-        private val power = getSystemService(PowerManager::class.java)
         private var visible = false
         private var pageOne = false
         private var awake = false
+        val isActive get() = visible && awake
         private val empty = FloatArray(20)
         private val widgetEvents = VisibleWidgetEvents(this@StationWallpaperService)
 
         private val screenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                updateVisibility(intent.action != Intent.ACTION_SCREEN_OFF && power.isInteractive)
+                updateVisibility(intent.action != Intent.ACTION_SCREEN_OFF && powerManager.isInteractive)
             }
         }
 
@@ -116,13 +164,14 @@ class StationWallpaperService : WallpaperService() {
 
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
-            updateVisibility(power.isInteractive)
+            updateVisibility(powerManager.isInteractive)
         }
 
         private fun updateVisibility(interactive: Boolean) {
             awake = interactive
             setGlass(glass)
-            val active = visible && interactive
+            updateAmbientWatch()
+            val active = isActive
             handler.post { renderer.setActive(active) }
             if (!isPreview) widgetEvents.setVisible(active)
         }
@@ -171,6 +220,7 @@ class StationWallpaperService : WallpaperService() {
         override fun onDestroy() {
             if (!isPreview) firstPage = false
             engines.remove(this)
+            updateAmbientWatch()
             widgetEvents.setVisible(false)
             unregisterReceiver(screenReceiver)
             handler.post {

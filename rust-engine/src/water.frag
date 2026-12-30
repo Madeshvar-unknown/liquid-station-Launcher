@@ -23,15 +23,30 @@ vec2 waterPlane(vec2 p) {
     return vec2(5.0 * (p.x - 0.5), 4.8 * (near - 1.0)) / (0.46 + 0.54 * near);
 }
 
-// Linear gravity waves. Each component contributes the gradient of its
-// height field and the negative Laplacian used for light convergence.
-vec3 swell(vec2 p, vec2 direction, float wavelength, float amplitude, float phase) {
-    const float TAU = 6.28318530718;
-    float k = TAU / wavelength;
-    // omega^2 = g*k. Round to whole cycles over the renderer's one-hour loop.
-    float omega = floor(sqrt(9.81 * k) * (3600.0 / TAU) + 0.5) * (TAU / 3600.0);
-    float angle = k * dot(direction, p) - omega * time + phase;
-    return amplitude * k * vec3(direction * cos(angle), k * sin(angle));
+const int GROUPS = 6;
+flat in highp vec4 waveMotion[GROUPS];
+flat in highp vec4 waveShape[GROUPS];
+
+vec3 localWaves(vec2 p) {
+    vec3 waves = vec3(0.0);
+    for (int i = 0; i < GROUPS; ++i) {
+        vec4 shape = waveShape[i];
+        vec2 d = p - waveMotion[i].xy;
+        float r2 = dot(d, d);
+        float falloff = 1.0 - r2 * shape.z;
+        if (falloff <= 0.0 || shape.y == 0.0) continue;
+
+        // A gently curved crest with a compact envelope. Both the height
+        // and its gradient vanish at the edge, even where two groups cross.
+        vec2 k = waveMotion[i].zw;
+        float phase = dot(k, d) + shape.x + 0.38 * r2;
+        float height = shape.y * falloff * falloff;
+        float crest = sin(phase);
+        waves.xy += height * cos(phase) * (k + 0.76 * d)
+                  - 4.0 * shape.y * falloff * shape.z * d * crest;
+        waves.z += shape.w * height * crest; // leading curvature for caustics
+    }
+    return waves;
 }
 
 vec3 disturbances(vec2 p) {
@@ -63,16 +78,13 @@ mediump vec3 waterColor(vec2 uv) {
     float mask = smoothstep(0.0, 0.013, uv.y - shore);
     float near = clamp((uv.y - 0.54) / 0.46, 0.0, 1.0);
     vec2 p = waterPlane(uv);
-    // Dominant breeze from the train, with weaker crossing swells and fine chop.
-    vec3 waves = swell(p, vec2(-0.960,  0.280), 1.32, 0.016, 0.3)
-               + swell(p, vec2(-0.600,  0.800), 0.83, 0.008, 1.7)
-               + swell(p, vec2(-0.800, -0.600), 0.53, 0.004, 4.1)
-               + swell(p, vec2( 0.280,  0.960), 0.32, 0.002, 2.2);
+    vec3 waves = localWaves(p);
+    // Keep the surface quiet between groups. Wind roughens passing crests.
     const vec2 NEUTRAL = vec2(128.0 / 255.0);
     vec2 fine = texture(water_normal, p * 0.91 + time * vec2(0.17, -0.04)).rg - NEUTRAL;
-    vec2 chop = texture(water_normal, p * 1.57 + time * vec2(0.11, 0.07)).rg - NEUTRAL;
     vec3 pulse = disturbances(p);
-    vec2 slope = waves.xy + 0.11 * fine + 0.058 * chop + pulse.xy;
+    float roughness = 0.052 + min(0.12, abs(waves.z) * 0.12);
+    vec2 slope = waves.xy + roughness * fine + pulse.xy;
 
     // Limit refraction along both submerged rails and in the clear shallows.
     float railA = abs(uv.y - (0.675 - 0.144 * uv.x));
@@ -80,9 +92,9 @@ mediump vec3 waterColor(vec2 uv) {
     float rail = (1.0 - smoothstep(0.004, 0.017, min(railA, railB)))
                * (1.0 - smoothstep(0.70, 0.81, uv.x));
     float shallows = smoothstep(0.32, 0.92, near);
-    float bend = mask * (1.0 - 0.92 * rail) * (1.0 - 0.69 * shallows);
+    float bend = mask * (1.0 - 0.92 * rail) * (1.0 - 0.56 * shallows);
     bend *= smoothstep(0.0, 0.012, min(min(uv.x, 1.0 - uv.x), 1.0 - uv.y));
-    vec2 refracted = uv + (slope + 0.8 * pulse.xy) * vec2(0.028, 0.012) * bend;
+    vec2 refracted = uv + (slope + 0.8 * pulse.xy) * vec2(0.034, 0.015) * bend;
     refracted.y = max(refracted.y, shorelineY(refracted.x));
     mediump vec3 base = texture(station, refracted).rgb;
 
@@ -96,11 +108,14 @@ mediump vec3 waterColor(vec2 uv) {
     float spec = max(dot(normal, normalize(eye + sun)), 0.0);
     float glitter = pow(spec, 120.0) * (0.42 + 0.58 * smoothstep(-0.2, 0.3, fine.y));
     float focus = texture(caustics, p * 0.61 + 0.42 * slope).r;
-    float caustic = smoothstep(0.50, 0.91, focus + waves.z * 0.105);
-    mediump vec3 lit = base * (1.0 + 0.24 * (dot(normal, sun) - sun.z));
+    float caustic = smoothstep(0.50, 0.91, focus + waves.z * 0.16);
+    mediump vec3 lit = base * (1.0 + 0.40 * (dot(normal, sun) - sun.z));
     lit += vec3(0.50, 0.91, 0.95) * (caustic - 0.20) * mix(0.038, 0.106, shallows);
     lit = mix(lit, vec3(0.56, 0.82, 0.98), 0.48 * fresnel);
     lit = mix(lit, vec3(1.0, 0.99, 0.93), 0.64 * glitter);
+    // Small, broken sky reflections on the raised faces of local waves.
+    float shine = smoothstep(0.32, 1.35, waves.z) * (0.5 + fine.x);
+    lit += (1.0 - lit) * vec3(0.13, 0.20, 0.23) * shine;
     // Opposite sides of a passing ripple focus and disperse the light.
     lit += vec3(0.72, 0.92, 1.0) * (0.29 * pulse.z);
     return mix(base, clamp(lit, 0.0, 1.0), mask * (1.0 - 0.80 * rail));

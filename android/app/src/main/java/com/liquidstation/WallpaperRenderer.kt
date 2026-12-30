@@ -9,6 +9,7 @@ import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
 import com.liquidstation.engine.NativeBridge
+import kotlin.math.roundToInt
 
 // All methods, including the lazy Choreographer lookup, run on the engine's GL thread.
 internal class WallpaperRenderer(
@@ -133,8 +134,9 @@ internal class WallpaperRenderer(
             else ambientRate.idleFps
         voteFrameRate(targetFps)
 
+        // A 16,666,667 ns display period must still give 3 vsyncs at 20 FPS.
         val divider = if (bursting) 1
-            else ((1_000_000_000.0 / targetFps) / vsyncNs).toInt().coerceAtLeast(1)
+            else ((1_000_000_000.0 / targetFps) / vsyncNs).roundToInt().coerceAtLeast(1)
         val intervalNs = divider * vsyncNs
         if (lastRenderFrameNanos != 0L &&
             frameTimeNanos - lastRenderFrameNanos < intervalNs - vsyncNs / 2

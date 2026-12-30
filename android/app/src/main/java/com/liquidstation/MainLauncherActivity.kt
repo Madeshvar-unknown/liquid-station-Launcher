@@ -3,17 +3,13 @@ package com.liquidstation
 import android.app.WallpaperManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
-import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
-import android.os.PowerManager
 import android.util.Log
 import android.view.WindowManager
 import android.widget.Toast
@@ -27,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.liquidstation.launcher.AppIconCache
 import com.liquidstation.launcher.AppRepository
@@ -43,16 +38,6 @@ class MainLauncherActivity : ComponentActivity() {
     private var needsDndAccess by mutableStateOf(false)
     private var lastScrollOffset = 0f
     private val wallpaperExecutor = Executors.newSingleThreadExecutor()
-    private val powerManager by lazy { getSystemService(PowerManager::class.java) }
-    private var ambientWatching = false
-    private val powerSaveReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            AmbientRateSignal.updatePowerSaveMode(powerManager.isPowerSaveMode)
-        }
-    }
-    private val thermalListener = PowerManager.OnThermalStatusChangedListener { status ->
-        AmbientRateSignal.updateThermalRestricted(status >= PowerManager.THERMAL_STATUS_MODERATE)
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,30 +101,8 @@ class MainLauncherActivity : ComponentActivity() {
         }
         if (isHomeLaunch) {
             AppRepository.pauseForStudio()
-            stopAmbientWatch()
         }
         isHomeLaunch = false
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (isHomeLaunch) startAmbientWatch()
-    }
-
-    private fun startAmbientWatch() {
-        if (ambientWatching) return
-        ambientWatching = true
-        AmbientRateSignal.updatePowerSaveMode(powerManager.isPowerSaveMode)
-        AmbientRateSignal.updateThermalRestricted(
-            powerManager.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
-        )
-        ContextCompat.registerReceiver(
-            this,
-            powerSaveReceiver,
-            IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        powerManager.addThermalStatusListener(thermalListener)
     }
 
     override fun onResume() {
@@ -158,27 +121,12 @@ class MainLauncherActivity : ComponentActivity() {
         // Live-wallpaper service keeps this process visible, so the system may not
         // deliver TRIM_MEMORY_UI_HIDDEN when the launcher UI leaves the foreground.
         if (isHomeLaunch) AppIconCache.trim(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
-        stopAmbientWatch()
-    }
-
-    private fun stopAmbientWatch() {
-        if (ambientWatching) {
-            ambientWatching = false
-            try {
-                unregisterReceiver(powerSaveReceiver)
-            } catch (_: IllegalArgumentException) {
-            }
-            powerManager.removeThermalStatusListener(thermalListener)
-            AmbientRateSignal.updatePowerSaveMode(false)
-            AmbientRateSignal.updateThermalRestricted(false)
-        }
     }
 
     private fun prepareHome() {
         AppRepository.ensureLoaded(applicationContext)
         configureWallpaperSteps()
         refreshWallpaperActiveAsync()
-        if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) startAmbientWatch()
     }
 
     private fun setLauncherMode(enabled: Boolean) {
@@ -195,7 +143,6 @@ class MainLauncherActivity : ComponentActivity() {
 
     override fun onDestroy() {
         Log.d("ExitTrace", "onDestroy")
-        stopAmbientWatch()
         wallpaperExecutor.shutdownNow()
         super.onDestroy()
     }
