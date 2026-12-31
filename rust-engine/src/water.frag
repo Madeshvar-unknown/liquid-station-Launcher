@@ -161,38 +161,77 @@ float paintedShift(vec2 px) {
     return mix(top.y, bottom.y, f);
 }
 
+// Short, foreshortened ripples break up the painted reflections. The
+// two scales share the existing normal map and use different travel times.
+vec4 surfaceDetail(vec2 p) {
+    const vec2 neutral = vec2(128.0 / 255.0);
+    vec2 a = texture(water_normal, p * vec2(0.23, 0.69)
+                     + waterClock(vec2(0.175, 0.625))).rg - neutral;
+    vec2 b = texture(water_normal, p * vec2(0.76, 1.75) + 0.044 * a
+                     + waterClock(vec2(-0.1325, 0.48))).rg - neutral;
+    return vec4(0.66 * a + 0.46 * b, a);
+}
+
+// Reflect just the portion of the station above each waterline. The
+// narrow band reuses the existing artwork and the local surface slope.
+mediump vec3 shoreReflection(vec2 px, vec2 fine, mediump vec3 base, float edge) {
+    if (px.y > 1470.0 || px.x < 365.0) return base;
+    float front = 1390.0 - 0.435 * max(px.x - 810.0, 0.0);
+    float wall = 1410.0 - 0.23 * max(px.x - 545.0, 0.0);
+    float line = mix(wall, front, smoothstep(660.0, 710.0, px.x));
+    float across = smoothstep(370.0, 425.0, px.x);
+    float post = smoothstep(972.0, 997.0, px.x);
+    line = mix(line, 1335.0 - 0.34 * (px.x - 1021.0), post);
+    float depth = px.y - line;
+    float strength = across * smoothstep(0.0, 7.0, edge) * smoothstep(0.0, 5.0, depth)
+                   * (1.0 - smoothstep(0.0, 83.0, depth));
+    if (strength < 0.001) return base;
+    vec2 mirror = vec2(px.x, line - 1.35 * depth);
+    mirror += (0.38 + depth * 0.021) * fine * vec2(26.0, 18.0);
+    mediump vec3 reflected = texture(station, mirror / vec2(1080, 2400)).rgb;
+    mediump vec3 tint = reflected * vec3(0.48, 0.76, 0.90) + vec3(0.015, 0.065, 0.105);
+    return mix(base, tint, strength * mix(0.32, 0.62, post));
+}
+
 mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     float mask = smoothstep(0.0, 4.0, edgeDistance);
+    const vec2 pixel = 1.0 / vec2(1080.0, 2400.0);
     vec2 px = uv * vec2(1080, 2400);
+    vec2 p = waterPlane(uv);
+    vec4 surfaceFlow = surfaceDetail(p);
+    vec2 fine = surfaceFlow.xy;
+    vec2 swell = surfaceFlow.zw;
+    // Most of the lateral displacement comes from the longer waves.
+    // Fine chop breaks reflections without pulling the bottom into streaks.
+    vec2 ripplePx = swell * vec2(16.0, 4.5) + fine * vec2(3.7, 3.3);
+    // Quieter water sheltered by the platform, more exposed at the rails.
+    float shelter = (1.0 - smoothstep(1415.0, 1525.0, px.y))
+                  * (1.0 - smoothstep(690.0, 840.0, px.x));
+    ripplePx *= 1.0 - 0.64 * shelter;
+    ripplePx.y *= smoothstep(0.0, 12.0, 2400.0 - px.y);
+    ripplePx.x *= smoothstep(0.0, 16.0, min(px.x, 1080.0 - px.x));
     float painted = smoothstep(830.0, 870.0, px.x) * (1.0 - smoothstep(1510.0, 1570.0, px.y));
     vec2 detail = vec2(0.0);
     if (painted > 0.0) {
         float shift = paintedShift(px);
         float lateral = smoothstep(1320.0, 1380.0, px.y) * (1.0 - smoothstep(1068.0, 1080.0, px.x));
-        detail = vec2(0.42 * lateral, 1.0) * shift * smoothstep(1.0, 8.0, edgeDistance)
-               / vec2(1080, 2400);
+        detail = (vec2(0.42 * lateral, 1.0) * shift + ripplePx)
+               * smoothstep(1.0, 23.0, edgeDistance) * pixel;
         // The painting already contains the shadow and its sky reflection.
-        // In ambient mode this area needs only the original texture sample.
-        if (painted == 1.0 && u_splash_count == 0) return texture(station, uv + detail).rgb;
+        // Skip the open-water lighting and wave groups between touches.
+        if (painted == 1.0 && u_splash_count == 0) {
+            return shoreReflection(px, fine, texture(station, uv + detail).rgb, edgeDistance);
+        }
     }
     float near = clamp((uv.y - 0.54) / 0.46, 0.0, 1.0);
-    vec2 p = waterPlane(uv);
     // LOW RAM NEAR ZERO BATTERY: reuse the normal map in the existing
     // pass. The smaller chop and the longer swell approach the same shore.
     float bay = 1.0 - smoothstep(0.620, 0.735, uv.y);
     float excursion = bay > 0.0 ? shoreMotion(uv, p) : 0.0;
-    // Carry surface normals with the same orbit as the painted reflections.
-    vec2 surface = p + vec2(0.0, 0.12 * bay * excursion);
-    const vec2 NEUTRAL = vec2(128.0 / 255.0);
-    vec2 fine = texture(water_normal, surface * vec2(0.43, 0.91)
-                        + waterClock(vec2(0.0125, 0.285))).rg - NEUTRAL;
     vec3 waves = uv.y > 0.585 ? localWaves(p) : vec3(0.0);
-    vec2 swell = vec2(0.0);
     if (bay > 0.0) {
-        swell = texture(water_normal, surface * vec2(0.18, 0.63)
-                      + waterClock(vec2(0.0075, 0.33))).rg - NEUTRAL;
         waves *= smoothstep(0.585, 0.64, uv.y);
-        waves.xy += bay * (swell * vec2(0.052, 0.128) + fine * 0.051);
+        waves.xy += bay * (swell * vec2(0.041, 0.092) + fine * 0.040);
     }
     vec3 pulse = disturbances(p);
     float roughness = 0.052 + min(0.12, abs(waves.z) * 0.12);
@@ -217,7 +256,7 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
         float lateral = smoothstep(0.540, 0.566, uv.y);
         vec2 velocity = scale * vec2(((uv.x - 0.5) * 172.0 + 6.0) * lateral, 242.0 * scale);
 
-        float amplitude = mix(0.105, 0.149, smoothstep(0.67, 0.90, uv.x));
+        float amplitude = mix(0.078, 0.11, smoothstep(0.67, 0.90, uv.x));
         vec2 drift = velocity * (amplitude + 0.012 * swell.y);
         // Limit travel to the water between the rails and at the coast.
         // Leave room for touch refraction, even on the strongest return.
@@ -231,16 +270,20 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
         drift.x *= smoothstep(0.0, 0.025, min(uv.x, 1.0 - uv.x));
         drift *= bay * mask;
         offset *= mix(1.0, 0.44 * smoothstep(0.0, 21.0, room), bay);
-        const vec2 pixel = 1.0 / vec2(1080.0, 2400.0);
-        if (u_splash_count > 0 && edgeDistance < 24.0) {
-            float margin = max(0.0, room - length(drift));
-            offset *= min(1.0, margin / max(length(offset / pixel), 0.001));
-        }
         offset += pixel * drift;
     }
     offset = mix(offset, detail + pulse.xy * vec2(0.06, 0.027) * bend
                         * smoothstep(2.0, 20.0, edgeDistance), painted);
+    vec2 smallBend = ripplePx * (1.0 + 0.55 * rail) * smoothstep(1.0, 23.0, edgeDistance)
+                   * (1.0 - 0.49 * shallows) * pixel;
+    offset += (1.0 - painted) * smallBend;
+    // Bound the combined distortion, including taps, to the signed mask.
+    if (edgeDistance < 24.0) {
+        vec2 deltaPx = offset * vec2(1080.0, 2400.0);
+        offset *= min(1.0, max(0.0, edgeDistance - 1.0) / max(length(deltaPx), 0.01));
+    }
     mediump vec3 base = texture(station, uv + offset).rgb;
+    base = shoreReflection(px, fine, base, edgeDistance);
 
     // Reflection strengthens toward grazing angles. Light, refraction and
     // the moving patches of focused sunlight all follow the same surface.
