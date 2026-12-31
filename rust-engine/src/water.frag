@@ -101,8 +101,80 @@ float shoreMotion(vec2 uv, vec2 p) {
     return sin(incoming) - reflection * sin(echo);
 }
 
+// Centre lines of the dark strokes in station_bg, in artwork pixels at
+// x = 880, 940, 980 and 1040. Extend each through gaps in the reflection.
+// These guides displace the original paint. They never generate colour.
+const vec4 shadowRows[17] = vec4[17](
+    vec4(1284, 1284, 1284, 1284),
+    vec4(1310, 1306, 1304, 1300),
+    vec4(1330, 1325, 1320, 1315),
+    vec4(1354, 1341, 1334, 1330),
+    vec4(1368, 1356, 1350, 1345),
+    vec4(1380, 1375, 1370, 1363),
+    vec4(1397, 1389, 1387, 1384),
+    vec4(1405, 1396, 1400, 1394),
+    vec4(1415, 1408, 1409, 1406),
+    vec4(1425, 1424, 1420, 1417),
+    vec4(1435, 1437, 1439, 1440),
+    vec4(1444, 1444, 1449, 1450),
+    vec4(1458, 1464, 1463, 1466),
+    vec4(1470, 1477, 1477, 1483),
+    vec4(1489, 1493, 1488, 1493),
+    vec4(1501, 1506, 1501, 1505),
+    vec4(1528, 1531, 1516, 1517)
+);
+
+// A pair holds the displaced row and the distance back to the source.
+// Each guide travels less than half the gap to its neighbours.
+vec2 stroke(int index, float x, vec4 weights) {
+    float i = float(index);
+    float rate = 0.52 + 0.25 * fract(i * 0.618);
+    vec2 phase = 6.2831853 * waterClock(vec2(rate, 0.09 + 0.004 * i));
+    float along = (x - 940.0) * (0.010 + 0.008 * fract(i * 0.41));
+    float swing = 2.25 + 0.90 * fract(i * 0.73);
+    // Tightest pair lies at y=1437/1444. Limit its compression.
+    if (index >= 6 && index <= 11) swing *= 0.85;
+    // Vary the strength slowly so consecutive returns differ.
+    swing *= 0.92 + 0.08 * sin(phase.y + i * 2.4);
+    float shift = swing * sin(phase.x + i * 1.41 + along);
+    return vec2(dot(weights, shadowRows[index]) - shift, shift);
+}
+
+float paintedShift(vec2 px) {
+    vec3 t = smoothstep(vec3(880, 940, 980), vec3(940, 980, 1040), vec3(px.x));
+    vec4 weights = vec4(1.0 - t.x, t.x - t.y, t.y - t.z, t.z);
+    // Find the two moving guides around the pixel. Interpolate their
+    // offsets, not their colours, to keep the original shadows distinct.
+    vec2 top = vec2(shadowRows[0].x, 0.0);
+    vec2 bottom = stroke(16, px.x, weights);
+    int lo = 0;
+    for (int jump = 8; jump > 0; jump /= 2) {
+        vec2 mid = stroke(lo + jump, px.x, weights);
+        if (mid.x <= px.y) {
+            top = mid;
+            lo += jump;
+        } else {
+            bottom = mid;
+        }
+    }
+    float f = clamp((px.y - top.x) / (bottom.x - top.x), 0.0, 1.0);
+    return mix(top.y, bottom.y, f);
+}
+
 mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     float mask = smoothstep(0.0, 4.0, edgeDistance);
+    vec2 px = uv * vec2(1080, 2400);
+    float painted = smoothstep(830.0, 870.0, px.x) * (1.0 - smoothstep(1510.0, 1570.0, px.y));
+    vec2 detail = vec2(0.0);
+    if (painted > 0.0) {
+        float shift = paintedShift(px);
+        float lateral = smoothstep(1320.0, 1380.0, px.y) * (1.0 - smoothstep(1068.0, 1080.0, px.x));
+        detail = vec2(0.42 * lateral, 1.0) * shift * smoothstep(1.0, 8.0, edgeDistance)
+               / vec2(1080, 2400);
+        // The painting already contains the shadow and its sky reflection.
+        // In ambient mode this area needs only the original texture sample.
+        if (painted == 1.0 && u_splash_count == 0) return texture(station, uv + detail).rgb;
+    }
     float near = clamp((uv.y - 0.54) / 0.46, 0.0, 1.0);
     vec2 p = waterPlane(uv);
     // LOW RAM NEAR ZERO BATTERY: reuse the normal map in the existing
@@ -166,6 +238,8 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
         }
         offset += pixel * drift;
     }
+    offset = mix(offset, detail + pulse.xy * vec2(0.06, 0.027) * bend
+                        * smoothstep(2.0, 20.0, edgeDistance), painted);
     mediump vec3 base = texture(station, uv + offset).rgb;
 
     // Reflection strengthens toward grazing angles. Light, refraction and
@@ -189,6 +263,7 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     // Small, broken sky reflections on the raised faces of local waves.
     float shine = smoothstep(0.32, 1.35, waves.z) * (0.5 + fine.x);
     lit += (1.0 - lit) * vec3(0.13, 0.20, 0.23) * shine;
+    lit = mix(lit, base, painted);
     // Opposite sides of a passing ripple focus and disperse the light.
     lit += vec3(0.72, 0.92, 1.0) * (0.29 * pulse.z);
     return mix(base, clamp(lit, 0.0, 1.0), mask * (1.0 - mix(0.80, 0.16, bay) * rail));
