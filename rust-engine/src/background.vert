@@ -35,8 +35,9 @@ void waveGroup(int i) {
     // over the pebbles. Choose the location at peak energy, then advect it.
     float depth = 0.35 + 1.72 * mod(slot, 3.0) + 4.15 * sampleWave(seed);
     float x = (sampleWave(seed) - 0.5) * (4.6 + 0.52 * depth);
-    float bearing = mix(-0.45, 1.30, sampleWave(seed));
-    vec2 direction = vec2(-cos(bearing), sin(bearing));
+    // Negative plane Y points from the viewer to the platform.
+    float bearing = mix(-0.32, 0.32, sampleWave(seed)) - 0.11 * x;
+    vec2 direction = vec2(sin(bearing), -cos(bearing));
     float k = 6.2831853 / mix(0.52, 1.38, sampleWave(seed));
     // Deep-water dispersion: group velocity is half the crest velocity.
     float omega = sqrt(9.81 * k);
