@@ -75,6 +75,32 @@ vec3 disturbances(vec2 p) {
     return pulse;
 }
 
+// The app wraps time on the hour. Round the slower rates to complete cycles.
+vec2 waterClock(vec2 hz) {
+    return fract(time * (round(hz * (0.70 * 3600.0)) / 3600.0));
+}
+
+// Horizontal orbital displacement from an incoming swell and its echo.
+// Mirror the phase at the shoreline. The outgoing component has the
+// opposite horizontal velocity and loses energy as it leaves the wall.
+float shoreMotion(vec2 uv, vec2 p) {
+    // Approximate the main reflecting faces in artwork pixels. The detailed
+    // distance mask still clips individual posts, rocks and railings.
+    float x = uv.x * 1080.0;
+    float wall = 1430.0 - 40.0 * smoothstep(290.0, 680.0, x)
+               - 0.43 * max(0.0, x - 810.0);
+    float waterline = max(1284.0, wall);
+    float coastY = waterPlane(vec2(uv.x, waterline / 2400.0)).y;
+    float distanceM = max(0.0, p.y - coastY);
+    vec2 clock = 6.2831853 * waterClock(vec2(0.670, 0.385));
+    float phase = clock.x + 0.36 * p.x + 0.45 * sin(clock.y + 1.47 * p.x);
+    float incoming = phase + 2.25 * p.y;
+    // Allow a short run-up before the water drains back.
+    float echo = incoming - 4.50 * distanceM - 0.82;
+    float reflection = 0.48 / (1.0 + 0.80 * distanceM);
+    return sin(incoming) - reflection * sin(echo);
+}
+
 mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     float mask = smoothstep(0.0, 4.0, edgeDistance);
     float near = clamp((uv.y - 0.54) / 0.46, 0.0, 1.0);
@@ -82,16 +108,19 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     // LOW RAM NEAR ZERO BATTERY: reuse the normal map in the existing
     // pass. The smaller chop and the longer swell approach the same shore.
     float bay = 1.0 - smoothstep(0.620, 0.735, uv.y);
+    float excursion = bay > 0.0 ? shoreMotion(uv, p) : 0.0;
+    // Carry surface normals with the same orbit as the painted reflections.
+    vec2 surface = p + vec2(0.0, 0.12 * bay * excursion);
     const vec2 NEUTRAL = vec2(128.0 / 255.0);
-    vec2 fine = texture(water_normal, p * vec2(0.43, 0.91)
-                        + fract(time * vec2(0.0125, 0.285))).rg - NEUTRAL;
+    vec2 fine = texture(water_normal, surface * vec2(0.43, 0.91)
+                        + waterClock(vec2(0.0125, 0.285))).rg - NEUTRAL;
     vec3 waves = uv.y > 0.585 ? localWaves(p) : vec3(0.0);
     vec2 swell = vec2(0.0);
     if (bay > 0.0) {
-        swell = texture(water_normal, p * vec2(0.18, 0.63)
-                      + fract(time * vec2(0.0075, 0.33))).rg - NEUTRAL;
+        swell = texture(water_normal, surface * vec2(0.18, 0.63)
+                      + waterClock(vec2(0.0075, 0.33))).rg - NEUTRAL;
         waves *= smoothstep(0.585, 0.64, uv.y);
-        waves.xy += bay * (swell * vec2(0.064, 0.185) + fine * 0.051);
+        waves.xy += bay * (swell * vec2(0.052, 0.128) + fine * 0.051);
     }
     vec3 pulse = disturbances(p);
     float roughness = 0.052 + min(0.12, abs(waves.z) * 0.12);
@@ -108,7 +137,6 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
     float bend = mask * (1.0 - 0.92 * rail) * (1.0 - 0.56 * shallows);
     bend *= smoothstep(0.0, 0.012, min(min(uv.x, 1.0 - uv.x), 1.0 - uv.y));
     vec2 offset = (slope + 0.8 * pulse.xy) * vec2(0.034, 0.015) * bend;
-    mediump vec3 base;
     if (bay > 0.0) {
         // Project shoreward travel into artwork pixels. Reflect the
         // foreshortening of the surface and steer along the gaps between
@@ -117,37 +145,28 @@ mediump vec3 waterColor(vec2 uv, float edgeDistance) {
         float lateral = smoothstep(0.540, 0.566, uv.y);
         vec2 velocity = scale * vec2(((uv.x - 0.5) * 172.0 + 6.0) * lateral, 242.0 * scale);
 
-        // Advect painted wave detail with two overlapping exposures.
-        // Each sample resets at zero weight, staggered across the bay.
-        // The modulation is slower than the clock, so it cannot reverse
-        // the flow. All frequencies complete whole cycles per hour.
-        vec2 phase = 6.2831853 * fract(time * vec2(0.225, 0.1375));
-        float timing = 0.145 * sin(phase.x + 1.48 * p.x + 0.93 * p.y)
-                    + 0.12 * sin(phase.y - 1.06 * p.x + 1.75 * p.y);
-        float t = fract(time * 0.775 + 0.23 * p.x + 0.18 * p.y + timing);
-        vec2 age = fract(vec2(t, t + 0.5)) - 0.5;
-        float blend = smoothstep(0.01, 0.49, abs(age.x));
-        // Cap the displacement in the signed-distance band, including
-        // the extra bend from touch. Keep submerged rails anchored.
-        vec2 drift = velocity * (0.45 + 0.09 * swell.y + 0.04 * fine.x);
+        float amplitude = mix(0.105, 0.149, smoothstep(0.67, 0.90, uv.x));
+        vec2 drift = velocity * (amplitude + 0.012 * swell.y);
+        // Limit travel to the water between the rails and at the coast.
+        // Leave room for touch refraction, even on the strongest return.
         float room = max(0.0, edgeDistance - 1.25);
-        float reach = min(room, mix(24.0, max(0.0, track - width), railSpan));
-        drift *= min(1.0, 1.76 * reach / max(length(drift), 1.0));
+        float reach = mix(48.0, max(0.0, track - width), railSpan);
+        // Constrain the amplitude before the oscillation. A hard cut at
+        // the crest would flatten the turn and stretch the sleepers.
+        float limit = min(0.39 * reach, 0.65 * room);
+        drift *= limit * inversesqrt(limit * limit + dot(drift, drift));
+        drift *= excursion;
         drift.x *= smoothstep(0.0, 0.025, min(uv.x, 1.0 - uv.x));
         drift *= bay * mask;
-        offset *= mix(1.0, 0.60 * smoothstep(0.0, 21.0, room), bay);
+        offset *= mix(1.0, 0.44 * smoothstep(0.0, 21.0, room), bay);
         const vec2 pixel = 1.0 / vec2(1080.0, 2400.0);
         if (u_splash_count > 0 && edgeDistance < 24.0) {
-            // At |age| >= 0.49 a sample contributes no light.
-            float margin = max(0.0, room - 0.49 * length(drift));
+            float margin = max(0.0, room - length(drift));
             offset *= min(1.0, margin / max(length(offset / pixel), 0.001));
         }
-        vec2 origin = uv + offset;
-        base = mix(texture(station, origin + pixel * drift * age.x).rgb,
-                   texture(station, origin + pixel * drift * age.y).rgb, blend);
-    } else {
-        base = texture(station, uv + offset).rgb;
+        offset += pixel * drift;
     }
+    mediump vec3 base = texture(station, uv + offset).rgb;
 
     // Reflection strengthens toward grazing angles. Light, refraction and
     // the moving patches of focused sunlight all follow the same surface.

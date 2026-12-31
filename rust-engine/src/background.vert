@@ -21,7 +21,8 @@ void waveGroup(int i) {
     // Different clocks, staggered starts and random quiet gaps. Whole cycles
     // per hour keep each group continuous when the renderer wraps its clock.
     float slot = float(i);
-    float cycles = 691.0 + 79.0 * slot;
+    // Slow only ambient water. Rounding retains the seamless hour wrap.
+    float cycles = round(0.70 * (691.0 + 79.0 * slot));
     float clock = time * (cycles / 3600.0) + fract(0.37 + 0.618034 * slot);
     highp uint seed = uint(mod(floor(clock), cycles)) + 4096u * uint(i + 1);
     seed = (seed ^ (seed >> 16u)) * 2246822519u;
@@ -42,7 +43,7 @@ void waveGroup(int i) {
     // Deep-water dispersion: group velocity is half the crest velocity.
     float omega = sqrt(9.81 * k);
     float dt = (age - rise) * (end - start) * (3600.0 / cycles);
-    float travel = 0.5 * omega * dt;
+    float travel = 0.5 * omega * dt * 0.70;
     vec2 centre = vec2(x, -depth) + direction * (travel / k);
     float phase = 6.2831853 * sampleWave(seed) - travel;
     float height = mix(0.085, 0.17, sampleWave(seed)) * envelope / k;
